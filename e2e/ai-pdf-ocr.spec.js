@@ -53,8 +53,10 @@ test('AI review adds every feedback section next to the deterministic score', as
   await page.goto('/analyzer');
   await page.getByRole('switch', { name: /Include AI qualitative review/ }).click();
   await page.getByRole('button', { name: 'Analyze' }).click();
-  for (const h of ['Missing information', 'Professional summary', 'Recommended next steps']) await expect(page.getByText(h, { exact: true })).toBeVisible();
-  await expect(page.getByText(/\[test model\]/).first()).toBeVisible();
+  const aiCard = page.locator('.card', { has: page.getByText('Missing information', { exact: true }) });
+  for (const h of ['Professional summary', 'Recommended next steps', 'Suggested rewrites']) await expect(aiCard.getByText(h, { exact: true })).toBeVisible();
+  await expect(aiCard.getByText(/\[test model\]/).first()).toBeVisible();
+  await expect(page.getByText('AI-generated').first()).toBeVisible();
 });
 
 test('AI summary and bullet rewrite are reviewed before they change the resume', async ({ page }) => {
@@ -69,6 +71,8 @@ test('AI summary and bullet rewrite are reviewed before they change the resume',
   await saved;
   await expect(page.getByLabel('Professional summary')).toHaveValue(/\[test model\] Backend Developer candidate/);
 
+  // Entries start collapsed; open the first job to reach its bullets.
+  await page.getByText('Software Engineer — Acme Analytics').first().click();
   await page.getByRole('button', { name: 'Improve with AI' }).first().click();
   await expect(dialog.getByRole('tab', { name: 'Rewrite' })).toHaveAttribute('aria-selected', 'true');
   await dialog.getByRole('radio', { name: 'Fix grammar' }).click();
@@ -104,5 +108,14 @@ test('server PDF: downloads, previews, and matches the browser export', async ({
   expect(diff, `share of differing pixels on page 1: ${(diff * 100).toFixed(2)}%`).toBeLessThan(0.02);
 
   await page.getByRole('button', { name: 'Preview PDF' }).click();
-  await expect(page.getByTitle('PDF preview')).toHaveAttribute('src', /\/pdf\?disposition=inline$/);
+  const src = await page.getByTitle('PDF preview').getAttribute('src');
+  expect(src).toMatch(/\/pdf\?disposition=inline$/);
+  // Production headers for the inline PDF: no CSP (object-src 'none' would blank Chrome's PDF
+  // viewer), framing limited to CVibe itself, never cached.
+  const inline = await page.request.get(src);
+  expect(inline.status()).toBe(200);
+  expect(inline.headers()['content-type']).toBe('application/pdf');
+  expect(inline.headers()['content-security-policy']).toBeUndefined();
+  expect(inline.headers()['x-frame-options']).toBe('SAMEORIGIN');
+  expect(inline.headers()['cache-control']).toBe('no-store');
 });

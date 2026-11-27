@@ -38,8 +38,10 @@ module.exports = defineConfig({
       REMINDER_INTERVAL_MINUTES: '0',
       LOG_LEVEL: 'warn',
       E2E_FAKES: '1',
-      // The suite signs up dozens of users from one address; production keeps the default of 20.
+      // The suite signs up dozens of users and makes thousands of requests from one address;
+      // production keeps the defaults (20 sign-in attempts per 15 minutes, 300 requests a minute).
       RATE_LIMIT_AUTH: '500',
+      RATE_LIMIT_API: '5000',
       E2E_OUTBOX: require('path').join(__dirname, 'e2e', '.tmp', 'outbox.jsonl'),
     },
   },

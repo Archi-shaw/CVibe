@@ -118,9 +118,11 @@ to explain.
 What the rules cannot see is **responsibilities written in different words**: "Mentor junior
 engineers" against "Coached three new hires", or "Own the on-call rotation" against "Took weekly
 pager duty". When `VOYAGE_API_KEY` is set (Anthropic has no embeddings endpoint; Voyage AI is the
-provider it recommends), CVibe embeds each responsibility (as a query) and each resume bullet and
-entry description (as documents) and takes, for every responsibility, the most similar bullet by
-cosine similarity:
+provider it recommends), CVibe embeds each responsibility (as a query) and each bullet and entry
+description from the experience, projects, research and volunteer sections (as documents) and
+takes, for every responsibility, the most similar one by cosine similarity. The summary, skills
+list and contact details are never sent; emails, links and phone numbers inside bullets are
+replaced with placeholders first.
 
 | Similarity | Status | Credit |
 |---|---|---|
@@ -128,17 +130,17 @@ cosine similarity:
 | ≥ `SEMANTIC_PARTIAL` (default 0.45) | partial | 0.5 |
 | lower | weak | 0 |
 
-The report lists every responsibility with its closest bullet, where that bullet came from, and
-the similarity, so the component stays explainable. It is labeled as measuring closeness of meaning,
+The report lists every responsibility with its closest bullet, where that bullet came from, the
+similarity, the thresholds in use and a one-line reason ("The closest bullet scored 0.52: related,
+but below the strong-match threshold of 0.60. Counts as half."), so the component stays
+explainable. It is labeled as measuring closeness of meaning,
 not truth. Weak responsibilities produce a low-priority suggestion to describe that work *if the
 user has done it*.
 
 Limits, stated plainly:
 
 - **The thresholds are provisional.** No Voyage key was available while this was built, so they
-  have not been calibrated against the real model. Run `npm run eval:semantic` in `backend/`: it
-  embeds 12 labeled responsibility → bullet pairs and reports top-1 retrieval accuracy, the
-  similarity of true pairs against distractors, and suggested thresholds.
+  have not been calibrated against the real model. See "Calibrating the thresholds" below.
 - Without a key, or if the provider fails, the component is left out and the other weights
   renormalize exactly as before. A provider failure is shown in the report and never lowers the
   score.
@@ -147,6 +149,33 @@ Limits, stated plainly:
 - Tests cover the HTTP client against Voyage's documented request and response shape (with
   `fetch` stubbed), the scoring, caching and failure handling. No real embedding call has been
   made.
+
+### Calibrating the thresholds
+
+`npm run eval:semantic` (in `backend/`) treats calibration as pair classification: *does this
+bullet support this responsibility?*
+
+- **Data:** `backend/scripts/data/semantic-eval.json`, 64 hand-labeled pairs (32 positive, 32
+  negative). Each responsibility appears with a supporting bullet written in different words and
+  with a non-supporting bullet that often shares a verb (e.g. "Write technical documentation"
+  against "Authored the API reference and onboarding guides" (positive) and "Wrote marketing copy
+  for the product launch" (negative)).
+- **Split:** by a SHA-256 hash of each pair (about one third held out as a test split, 17 of 64
+  today), so adding pairs never reshuffles existing ones and the thresholds are never chosen on the
+  pairs they are reported on.
+- **Partial threshold:** the cut-off with the best F1 on the calibration split.
+- **Strong threshold:** the lowest cut-off with at least 90% precision and at least 5 true
+  positives on the calibration split (a "strong" label should rarely be wrong).
+- **Report:** TP, FP, TN, FN, precision, recall and F1 for both thresholds on both splits, for the
+  embedding model and for a keyword-overlap (Jaccard) baseline that needs no API.
+
+Without a key only the baseline runs, and the script exits with code 2 so automation can tell the
+model was not evaluated. The baseline currently scores F1 58% on the test split at a threshold of
+0, which is just "everything matches" (precision equals the share of positives): keyword overlap
+cannot separate these pairs, which is the reason for using embeddings. Copy the suggested values
+into `SEMANTIC_STRONG` and `SEMANTIC_PARTIAL` once the embedding run has been reviewed; with 64
+pairs the results are a sanity check, not a benchmark, and more labeled pairs from real postings
+would make them firmer.
 
 ### Outputs
 
@@ -168,3 +197,39 @@ taxonomy that the user's input never mentions (for example a tailored bullet tha
 Report version: `methodVersion` is `1.1` for reports created with the rules above (skill-specific
 years, related pairs, look-alike phrase handling, optional semantic component). Saved reports keep
 the version they were created with.
+
+## 3. Resume A/B comparison
+
+The A/B page compares two saved resume versions using only the applications the user linked to
+each version and the statuses they recorded. Nothing is tracked automatically.
+
+**Counting.** Each application's furthest stage comes from its whole status history, so an
+application that reached an interview and was later rejected still counts as an interview. An
+application counts as *submitted* once it reached Applied or later, or was rejected (a rejection
+implies it was sent). Saved-only applications are excluded. From the submitted applications:
+
+| Rate | Numerator |
+|---|---|
+| Response rate | any answer: assessment or later, or a rejection |
+| Callback rate | assessment or later |
+| Interview rate | interview or later |
+| Offer rate | offer |
+
+**Uncertainty.** Every rate carries a Wilson score 95% interval, which behaves well for small
+samples and rates near 0% or 100% (unlike the normal approximation).
+
+**Comparison.** The callback rates of the two versions are compared with a two-sided Fisher's exact
+test on the 2×2 table (callbacks and non-callbacks per version). It is exact for small samples,
+where chi-squared tests are unreliable. The verdict is one of:
+
+- **Not enough data**, when either version has fewer than 10 submitted applications. No p-value is
+  shown as a conclusion.
+- **No clear difference**, when p ≥ 0.05. The page says the observed gap may be chance.
+- **Difference**, when p < 0.05: the version with the higher callback rate and the p-value, worded
+  as an association, not proof, because the versions may have been sent to different kinds of jobs
+  at different times.
+
+Applications are not randomly assigned (users choose which version to send where), so even a
+significant difference can come from the jobs rather than the resume. Checking again and again as
+data arrives also raises the chance of a false difference; the page does not correct for that. Tests in
+`backend/tests/ab-testing.test.js` check the interval and the exact test against known values.

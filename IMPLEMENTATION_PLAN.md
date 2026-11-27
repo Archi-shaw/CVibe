@@ -58,26 +58,31 @@
 | Phase | Scope | Status |
 |---|---|---|
 | 1. Foundation | Audit, config/env, error handling, auth (cookies, CSRF, reset, logout-all, deletion), validation, rate limits, models, app shell, design system, protected routes | Done |
-| 2. Core resume platform | Section-based builder, 3 templates, live preview, autosave + recovery, PDF export, import (PDF/DOCX) with review, duplicate | Done (OCR deferred) |
+| 2. Core resume platform | Section-based builder, 3 templates, live preview, autosave + recovery, PDF export, import (PDF/DOCX) with review, duplicate | Done (OCR and server PDFs added in phase 8) |
 | 3. Career intelligence | Resume analyzer, ATS checks, JD extraction, explainable matching, AI bullets, AI review, cover letters, tailoring advice | Done. AI paths need `ANTHROPIC_API_KEY` to run for real. |
 | 4. Career management | Immutable versions + compare/restore, application tracker (kanban/table), reminders, analytics, A/B by version | Done |
 | 5. Advanced | Portfolio + public pages, live writing analyzer, community feedback + moderation, recruiter mode + invitations, soft skills, career-break framing | Done |
 | 6. Production readiness | Backend tests, ownership tests, lint, build, production-mode smoke test, dependency audit, docs, `render.yaml` | Done |
-| 7. Release hardening (this pass) | Security cleanup of tracked files, matching fixes (look-alike skills, related skills, skill-specific years), optional embedding-based responsibility alignment, technology-fabrication check on AI output, admin console, employer verification, opt-in email reminders, Playwright E2E suite (17 tests), HTTP and routing bug fixes, asset caching, docs | Done. See `docs/AUDIT_REPORT.md`. |
+| 7. Release hardening | Security cleanup of tracked files, matching fixes (look-alike skills, related skills, skill-specific years), optional embedding-based responsibility alignment, technology-fabrication check on AI output, admin console, employer verification, opt-in email reminders, Playwright E2E suite (17 tests), HTTP and routing bug fixes, asset caching, docs | Done. See `docs/AUDIT_REPORT.md`. |
+| 8. Feature completion (this pass) | Anthropic integration hardening (model check, truncation retry, pinned endpoint, structured context), AI review/summary/rewrite tools, semantic evidence and evaluation, email reminder preferences and delivery log, OCR, server-side PDF, moderation queue and suspension, contact inbox, kanban drag and drop, structured version comparison, resume A/B statistics, soft skills and personality snapshot, journeys A–E in Playwright (29 tests), 134 backend tests, docs | Done. External services are tested with mocks and stand-ins only; see `FEATURE_STATUS.md` and `HANDOVER.md`. |
 
 ## 4. Next steps (recommended)
 
 1. **Rotate the exposed credentials** (owner action, outside the codebase): the MongoDB Atlas
-   user's password and `JWT_SECRET`. The repository is public and `backend/.env` has been in its
-   history since the first commit. Untracking is staged; committing it stops future exposure but
+   user's password and `JWT_SECRET`. The repository is public and `backend/.env` is in its
+   history. The untracking is committed and pushed (`85ac7ba`), which stops future exposure but
    does not remove the old copies. Purging history (`git filter-repo` + force push) is optional
    once the credentials are rotated, and is the owner's decision.
-2. Commit the staged cleanup together with this work (nothing has been committed or pushed).
-3. Set `ANTHROPIC_API_KEY` and smoke-test each AI feature with real output.
-4. Set `VOYAGE_API_KEY`, run `npm run eval:semantic`, and set `SEMANTIC_STRONG` /
-   `SEMANTIC_PARTIAL` from its suggestions.
-5. Configure SMTP; then test a password reset and one reminder email for real.
-6. Create the first admin with `npm run set-role -- <email> admin`.
+2. Set `ANTHROPIC_API_KEY`, run `npm run ai:check` and `npm run test:live`, then try each AI
+   feature with real output.
+3. Set `VOYAGE_API_KEY`, run `npm run eval:semantic`, review the results and set
+   `SEMANTIC_STRONG` / `SEMANTIC_PARTIAL` from its suggestions. Add labeled pairs from real
+   postings to make the calibration firmer.
+4. Configure SMTP and `SMTP_TEST_TO`; run `npm run email:test`, then test a password reset and a
+   reminder email for real.
+5. Create the first admin with `npm run set-role -- <email> admin`.
+6. Deploy with `render.yaml` (Docker with Chromium, 2 GB plan) or `render.native.yaml` (512 MB,
+   browser printing only), then run the smoke test in `docs/DEPLOYMENT.md`.
 7. For multi-instance deployments, move rate limiting and the AI/embedding caches to Redis.
-8. Optional, not started: OCR for scanned PDFs (needs Tesseract or a hosted OCR service),
-   server-side PDF rendering (needs a headless browser on the server).
+8. Smaller follow-ups: moderation appeals, a user-management screen, automated employer
+   verification, migrating old contact messages' `status` field.

@@ -4,8 +4,10 @@ import { fileUrl } from '../utils/apiPaths';
 import { safeHref } from '../utils/helper';
 
 // Public portfolio renderer (used for preview and the public /p/:slug page). All values render as
-// text (React escapes them); links are restricted to http(s).
-export default function PortfolioView({ p }) {
+// text (React escapes them); links are restricted to http(s). `embedded` is for previews inside the
+// app, which already has a <main> landmark (a page may have only one).
+export default function PortfolioView({ p, embedded = false }) {
+  const Body = embedded ? 'div' : 'main';
   const accent = p.accentColor || '#4f46e5';
   const t = p.templateId || 'clean';
   const dark = t === 'terminal';
@@ -32,7 +34,7 @@ export default function PortfolioView({ p }) {
           </div>
         </div>
       </header>
-      <main className="max-w-3xl mx-auto px-6 pb-20 space-y-14">
+      <Body className="max-w-3xl mx-auto px-6 pb-20 space-y-14">
         {p.bio && <section className={t === 'bold' ? 'pt-12' : ''}><h2 className="text-xs font-semibold uppercase tracking-[0.2em] mb-3" style={{ color: accent }}>About</h2><p className="text-[17px] leading-8 whitespace-pre-line">{p.bio}</p></section>}
         {p.skills?.length > 0 && (
           <section><h2 className="text-xs font-semibold uppercase tracking-[0.2em] mb-3" style={{ color: accent }}>Skills</h2>
@@ -94,7 +96,7 @@ export default function PortfolioView({ p }) {
             ))}</ol>
           </section>
         )}
-      </main>
+      </Body>
       <footer className={`text-center text-xs pb-10 ${dark ? 'text-[#6f8296]' : 'text-[#8b8a98]'}`}>Built with CVibe</footer>
     </div>
   );

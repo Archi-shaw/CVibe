@@ -1,0 +1,53 @@
+# Alternative Render Blueprint: native Node runtime on the 512 MB plan, without Docker or
+# Chromium. Server-side PDFs are unavailable, so the editor offers the browser's Print / Save as
+# PDF instead; OCR still works (it peaked at about 380 MB in a 512 MB container test). Select this
+# file in the dashboard's "Blueprint Path" field when creating the Blueprint. The default
+# render.yaml (Docker, 2 GB) is recommended.
+services:
+  - type: web
+    name: cvibe
+    runtime: node
+    plan: 0.5c-512mb
+    # --include=dev: NODE_ENV=production would otherwise skip the frontend's build tools (Vite).
+    buildCommand: npm ci --prefix backend --omit=dev && npm ci --prefix frontend/vite-project --include=dev && npm run build
+    startCommand: npm start
+    healthCheckPath: /api/health
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: NODE_VERSION
+        value: 22.23.5
+      - key: SERVE_FRONTEND
+        value: "true"
+      - key: PDF_ENABLED
+        value: "false"
+      - key: TRUST_PROXY
+        value: "1"
+      - key: MONGODB_URL
+        sync: false
+      - key: JWT_SECRET
+        generateValue: true
+      - key: APP_URL
+        sync: false
+      - key: CORS_ORIGINS
+        sync: false
+      - key: ANTHROPIC_API_KEY
+        sync: false
+      - key: VOYAGE_API_KEY
+        sync: false
+      - key: SMTP_HOST
+        sync: false
+      - key: SMTP_PORT
+        sync: false
+      - key: SMTP_USER
+        sync: false
+      - key: SMTP_PASS
+        sync: false
+      - key: SMTP_SECURE
+        sync: false
+      - key: MAIL_FROM
+        sync: false
+      - key: CONTACT_INBOX
+        sync: false
+      - key: SMTP_TEST_TO
+        sync: false

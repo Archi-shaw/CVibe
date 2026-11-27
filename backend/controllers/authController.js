@@ -5,7 +5,7 @@ const ApiError = require('../utils/ApiError');
 const { ok, created } = require('../utils/respond');
 const { setSessionCookie, clearSessionCookie } = require('../middlewares/auth');
 const { issueCsrf } = require('../middlewares/csrf');
-const { sendMail } = require('../services/mailer');
+const { sendMail, errorCode } = require('../services/mailer');
 const { env } = require('../config/env');
 const logger = require('../utils/logger');
 
@@ -73,7 +73,7 @@ async function forgotPassword(req, res) {
     try {
       await sendMail({ to: user.email, subject: 'Reset your CVibe password', text: `Hi ${user.name},\n\nUse the link below to reset your password. It expires in 1 hour.\n\n${link}\n\nIf you did not request this, you can ignore this email.` });
     } catch (err) {
-      logger.error('Password reset email failed', { error: err.message });
+      logger.error('Password reset email failed', { code: errorCode(err) });
     }
   }
   // Same response whether or not the account exists (prevents account enumeration).

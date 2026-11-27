@@ -1,0 +1,17 @@
+# Keep secrets, local data and build output out of the image and the build context.
+.git
+**/.env
+**/.env.*
+!**/.env.example
+**/node_modules
+backend/uploads
+frontend/vite-project/dist
+frontend/vite-project/dist-ssr
+e2e/.results
+e2e/.tmp
+playwright-report
+coverage
+.claude
+**/*.log
+.DS_Store
+backend/tests

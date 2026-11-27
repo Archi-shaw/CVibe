@@ -45,7 +45,8 @@ const env = {
   // Server-side PDF export (headless Chrome via playwright-core).
   PDF_ENABLED: bool(process.env.PDF_ENABLED, true),
   PDF_CHROME_PATH: process.env.PDF_CHROME_PATH || '',
-  // Only for containers running as root, where Chrome's sandbox cannot start.
+  // For containers where Chrome's sandbox cannot start (no user namespaces, or running as root).
+  // The Dockerfile sets it; rendering is offline with JavaScript disabled either way.
   PDF_CHROME_NO_SANDBOX: bool(process.env.PDF_CHROME_NO_SANDBOX, false),
   PDF_TIMEOUT_MS: int(process.env.PDF_TIMEOUT_MS, 20000),
   PDF_CONCURRENCY: int(process.env.PDF_CONCURRENCY, 2),

@@ -1,128 +1,124 @@
 # Feature status
 
-Status at the end of the release-hardening pass (26 November 2026). A feature counts as done only
-when something ran it, not because its files exist.
+Status at the end of the feature-completion pass (28 November 2026). A feature is listed as done
+only when something exercised it, not because its files exist.
 
 **Evidence marks**
 
 | Mark | Meaning |
 |---|---|
-| **T** | Automated backend test (`cd backend && npm test`: 72 tests on a real MongoDB) |
-| **E** | Automated browser test (`npm run test:e2e`: 17 Playwright tests against the production build in Chrome) |
-| **M** | Checked by hand in a browser. "M (prev)" means the previous pass checked it and it was not re-checked by hand this time. |
-| **C** | Needs an external credential to run for real. The code path is tested with a mock, stub or capturing transport only. |
+| **T** | Automated backend test (`cd backend && npm test`: 140 tests on a real MongoDB) |
+| **E** | Automated browser test (`npm run test:e2e`: 29 Playwright tests against the production build in Chrome) |
+| **F** | Browser-tested against a **test stand-in** for an external service (`e2e/fake-providers.js`: AI, embeddings, SMTP). Proves the screens and wiring, not the real service. |
 
-The six categories below are exclusive: each feature appears once.
+The six categories are exclusive: each feature appears once.
 
 ## 1. Implemented and tested
 
+### Accounts and security
+
 | Feature | Evidence | Notes |
 |---|---|---|
-| Register, login, logout | T E | Generic error messages; wrong password shows an error, then sign-in works |
-| Session persistence; HttpOnly, SameSite=Lax, Secure cookie | E | Cookie is invisible to JavaScript; survives reload |
-| CSRF protection | T E | Double-submit token; a mutating request without it gets 403 `CSRF_INVALID` |
-| Protected routes, return to the original page after sign-in | E | Bug fixed this pass: the guest-route redirect raced the login redirect |
-| Recruiters land on Recruiter mode after sign-up | E | Same fix |
-| Password hashing (bcrypt 12), change password, sign out everywhere | T | `tokenVersion` revocation |
-| Password reset token flow | T, C for the email | Without SMTP the dev server logs the link |
-| Profile, avatar upload (GridFS), data export, account deletion | T | Deletion removes every owned record and file |
-| Ownership checks on every resource | T | `tests/ownership.test.js` |
-| Security headers, CSP, HSTS, no `X-Powered-By`, SPA fallback, JSON 404s for the API | E | Production single-service mode |
-| Asset caching: fingerprinted assets immutable for a year, `index.html` not cached long; missing asset → 404 | E | Added this pass |
-| Client errors from Express middleware keep their 4xx status | T | Bug fixed this pass: an unsupported charset returned 500 |
-| Create, edit, duplicate, delete, multiple resumes | T E | |
-| Autosave; data survives reload | T E | |
-| Edits made while the server is failing are kept locally and offered back | E | Simulated 503 on every save |
-| 12 section types plus custom sections; validation | T | |
-| Three distinct templates (Minimal, Modern, Academic) rendering the same content | E | The test checks typography, header layout and heading style differ, and all content renders in each |
-| Live preview identical to export; PDF export | E | The exact document `react-to-print` prints is rendered to PDF: one A4 page, selectable text in reading order. Browser print path; no server renderer. |
-| Import PDF and DOCX → review → create | T E | Magic-byte validation, 5 MB limit, dates, links, bullets, projects |
-| Resume analyzer: 100-point score, ATS checks, weak verbs, missing sections, section feedback | T, M (prev) | Deterministic; method in `docs/SCORING.md` |
-| Live writing analyzer in the editor | T | |
-| Job description: paste/upload, save, re-extract; required/preferred/soft skills, years, education, keywords, responsibilities | T E | |
-| Look-alike skills: "go to market", "React Native" vs React, "R&D", "Excel at…", "American Express", "spark curiosity", "let's go"; Node vs Node.js | T | Six false positives fixed this pass |
-| Related-skill partial credit (same family, or one built on the other, e.g. React Native → React) | T M | Adjacent tools such as Docker → Kubernetes deliberately do not count |
-| Skill-specific years ("5+ years with Python") measured from the roles that mention the skill | T M | New this pass |
-| Explainable match report: matched/partial/missing skills with evidence, keywords, gaps, projects, suggestions, disclaimer | T E | |
-| Saved match reports | T | |
-| Application tracker: create, edit, delete, 8 statuses, status history | T E | |
-| Board and table views, status filter | E | |
-| Links to resume version, cover letter and job description | T, E for resume and job | Created from the match report in E2E |
-| In-app reminders (dashboard, notification bell) | T | |
-| Opt-in email reminders: 24-hour window, one digest, no duplicates (atomic claim), re-sent after reschedule, retried after a failed send, time-zone formatting | T, C for real delivery | New this pass; nodemailer with a capturing transport |
-| Career analytics from real records, small-sample warning, empty state | T E | No hardcoded metrics |
-| Resume versions: save, list, compare (line diff, scores, outcomes), restore with auto-backup, duplicate, delete | T | UI page: M (prev) |
-| Resume A/B comparison by version | T | Uses recorded statuses; says "too few to conclude" under 10 applications |
-| Portfolio: fill from resume, edit, publish, unpublish, public `/p/:slug`, anonymous access | T E | |
-| Portfolio privacy: email hidden unless "Show contact email publicly" is on; reserved slugs; only http(s) links | T E | E2E checks neither the resume email nor the contact email appears |
-| Recruiter accounts with **employer verification** | T E | New this pass: search, candidate view and invitations require an admin-verified employer; changing company resets it |
-| Admin console: verification queue with email-domain signal, approve/reject with note, notifications | T E M | New this pass |
-| Candidate invitations inbox with "Verified employer" badge; accept/decline | T E | |
-| Community feedback: redacted anonymous snapshot, comments, upvotes, reports, auto-hide after 3 reports | T | |
-| Moderation actions: report queue, hide, restore (clears reports) | T | Screen exists; see section 2 |
-| Contact form stored; admin inbox list/resolve/reopen | T | Screen exists; see section 2 |
-| Mobile layout at 375px (landing, dashboard, resumes, jobs, applications, portfolio, analytics, settings) | E | No horizontal scrolling; mobile menu works |
-| Dark mode: follows the OS; manual toggle persists | E | |
-| Empty states for new users | E | |
-| AI: no fake output without a key (503 `AI_NOT_CONFIGURED`), structured output validation, one repair retry, error mapping, caching, prompt-injection neutralization | T | Mock provider |
-| AI fact checks: numbers and technologies not supported by the user's input are flagged | T | Technology check new this pass |
+| Register, login, logout, session persistence, HttpOnly/Secure/SameSite cookie | T E | |
+| CSRF protection | T E | |
+| Protected routes with return to the original page; recruiters land on Recruiter mode | E | |
+| Password hashing, change password, sign out everywhere, reset token flow | T | Reset email itself: section 3 |
+| Profile, avatar, data export, account deletion | T | |
+| Ownership checks on every resource | T | Including every new endpoint of this pass |
+| Account suspension: blocks sign-in, ends existing sessions, stops reminders, hides from recruiters | T | Admin action (moderation) |
+| Security headers, CSP, HSTS, SPA fallback, JSON errors for the API, asset caching, 4xx kept as 4xx | T E | |
+
+### Resumes
+
+| Feature | Evidence | Notes |
+|---|---|---|
+| Create, edit, duplicate, delete; autosave across reload; edits kept during a server outage | T E | |
+| Three distinct templates (Minimal, Modern, Academic) | E | |
+| Browser print export: one A4 page of selectable text in reading order | E | Kept as the fallback |
+| **Server-side PDF** (same React templates, rendered with SSR and printed by headless Chrome): all three templates, A4 and Letter, multi-page flow without orphaned headings, selectable text in reading order, long entries split between bullets instead of leaving a page empty, versions, safe filenames, owner-only, offline renderer | T E | Matches the browser export in the E2E test: same pages, identical text, under 2% differing pixels on page 1. Needs Chrome on the server (section 3 for Render). |
+| PDF download, preview and print fallback in the editor | E | |
+| Import PDF and DOCX → review → save | T E | |
+| **OCR for scanned PDFs** (Tesseract in a worker thread): scanned, mixed and multi-page PDFs, page limit, timeout, disabled OCR, blank and corrupted files, API stays responsive during OCR, failed imports change nothing | T E | Real engine and real image-only PDFs, no external service |
+| Resume versions: immutable snapshots, restore with backup, duplicate, delete | T | |
+| **Version comparison**: structured diff (summary word diff, skills, sections, entries, bullets added/removed/modified), names and dates, full text diff, link a version to an application | T E | |
+
+### Career intelligence
+
+| Feature | Evidence | Notes |
+|---|---|---|
+| Deterministic resume analyzer, live writing hints | T | |
+| Job description extraction, explainable matching, look-alike skills, related skills, skill-specific years | T E | |
+| **Semantic responsibility alignment UI**: supported and weakly supported responsibilities, similarity, closest bullet, plain-language reason, thresholds | T F | Real Voyage calls: section 3 |
+| Embedding privacy: only experience/project bullets, contact details redacted, no summary | T | |
+| **Threshold calibration tooling** (`npm run eval:semantic`): 64 labeled pairs, hash-based split, TP/FP/TN/FN, precision, recall, F1, keyword baseline | T | Runs without a key for the baseline; the embedding run needs a key (section 3) |
+| AI fact checks: numbers and technologies the user never gave are flagged | T | |
+| AI prompts contain no contact details (email, phone, location, links; name only for cover-letter signatures) | T | |
+| AI provider behaviour through the **real Anthropic SDK** with a stubbed network: request shape, structured outputs, effort, fallback beta, model check, 429 retry, 5xx retry, timeouts, refusals, truncation retry, malformed output repair, pinned endpoint and key | T | No real API call: section 3 |
+
+### Career management
+
+| Feature | Evidence | Notes |
+|---|---|---|
+| Application tracker CRUD, 8 statuses, status history, filters, table view | T E | |
+| **Kanban drag and drop**: mouse, touch (long press, edge auto-scroll), keyboard (Alt + arrows, announced to screen readers), persistence across reload, per-card revert on failure, no duplicate updates | E | Touch tested with Chrome's real touch input; auto-scroll is not separately tested |
+| **Resume A/B testing**: two versions, counts from recorded statuses (history-aware), Wilson 95% ranges, Fisher's exact test, no conclusion under 10 submitted per version, linking unassigned applications | T E | |
+| Career analytics from real data | T E | |
+| **Email reminders**: opt-in, interview/follow-up choices, lead time, immediate or daily digest at a local hour, time-zone picker, atomic claims (no duplicates), re-armed on reschedule, delivery log with error codes only, pause after 3 failures/day, skipped for suspended accounts | T F | Real SMTP delivery: section 3 |
+| SMTP configuration validation, connection check, admin test email (only to `SMTP_TEST_TO`), on-demand sweep | T F | |
+
+### Portfolio, profile and community
+
+| Feature | Evidence | Notes |
+|---|---|---|
+| Portfolio publish/unpublish, public page, email hidden by default | T E | |
+| **Soft skills**: add, rate, delete, examples, links to the user's own resume entries (verified by the server), radar and bar preview, portfolio switch | T E | Examples and links are never public |
+| **Personality snapshot** (MBTI, Big Five 0–100, other assessments): user-entered only, validated, its own portfolio switch (off by default), labeled self-reported | T E | Never inferred, never scored |
+| Recruiter verification, admin approval, verified-only discovery and invitations | T E | |
+| **Moderation console**: reports on posts, comments and users (from invitations), categories, queue with filters and search, review panel with content, reports and history, hide/restore/dismiss/resolve/suspend, author notified on hide, audit log, auto-hide after 3 reports | T E | |
+| **Contact inbox**: search, filters, open (marks read), unread, archive, response status, internal notes, reply by email | T E | |
 
 ## 2. Implemented but not fully tested
 
 | Feature | What was run | Gap |
 |---|---|---|
-| Moderation screen (Admin → Moderation) | API fully tested | The screen was not driven in a browser |
-| Contact inbox screen (Admin → Contact inbox) | API fully tested | The screen was not driven in a browser |
-| Email reminder toggle in Settings | API and validation tested | Toggle not driven in a browser |
-| Kanban drag and drop | M (prev) | HTML5 drag and drop is not automated; touch devices use the status select |
-| Section reordering, hiding and custom sections in the editor UI | T for the data, M (prev) | No E2E |
-| Version compare and restore screens | T for the API, M (prev) for the page | No E2E |
-| Cover letter editor (CRUD, autosave, export) | T for CRUD, M (prev) | No E2E; generation itself needs a key (section 3) |
-| Soft-skill self-assessment and chart (Settings, optional on portfolio) | M (prev) | Labeled "self-assessed" everywhere; no automated test |
-| Career breaks, freelance, open source, volunteering, self-study entries | T for the data and for years estimation (breaks and self-study excluded) | No E2E |
-| Rate limits | Configured; the E2E suite runs under production limits | No test drives a limit to 429 |
-| Editor on mobile | M (prev) | The 375px E2E covers other pages, not the editor |
+| AI writing tools with a real model (analyzer review, summaries, rewrites, bullets, cover letters, tailoring, framing) | Unit tests with mocks, real SDK with stub network, browser flows with a stand-in model | Never run against the real Anthropic API |
+| Cover letter editor screen | API tests; previous pass by hand | No browser test this pass |
+| Kanban edge auto-scroll while dragging | Implemented in the drag hook | No dedicated test (the board test uses a wide viewport) |
+| Daily-digest scheduling in production | Unit tests with explicit clocks | Not observed across a real day |
+| PDF inline preview inside Chrome's viewer | Headers verified in production mode (no CSP, same-origin framing) | Headless Chrome cannot display PDFs, so the visual preview was not automated |
+| Rate limits | Configured; the E2E run raises the global and sign-in limits (`RATE_LIMIT_API`, `RATE_LIMIT_AUTH`) because every test user comes from one address; the others stay at production values | No test drives a limit to 429 |
 
 ## 3. Requires external configuration
 
 | Feature | Needs | State |
 |---|---|---|
-| AI resume review and suggested rewrites | `ANTHROPIC_API_KEY` | Mock-tested; never called against the real API |
-| AI bullet generator (6 styles), experience framing (career breaks, freelance, …) | `ANTHROPIC_API_KEY` | Mock-tested |
-| AI cover letter generation (5 tones, regenerate a section) | `ANTHROPIC_API_KEY` | Mock-tested |
-| AI tailoring advice in the match report | `ANTHROPIC_API_KEY` | Mock-tested, including the technology-fabrication flag |
-| AI enrichment of job requirement extraction; AI structuring of imported resumes | `ANTHROPIC_API_KEY` | Falls back to the built-in parser |
-| Semantic responsibility alignment (embeddings) | `VOYAGE_API_KEY` | HTTP client tested against Voyage's documented request/response with `fetch` stubbed; never called for real |
-| Password reset, contact forwarding and reminder **emails** | SMTP settings | Messages are built and sent through nodemailer in tests; no real SMTP delivery |
-
-Model id: `claude-opus-5-5` (configurable with `AI_MODEL`). It is a current model id, and the
-request shape (structured outputs, `effort`, `fallbacks: "default"` with the
-`server-side-fallback-2026-07-01` beta) matches the current API, but no real request has been made
-from this codebase, so the first live call is the remaining check.
+| Every AI writing feature | `ANTHROPIC_API_KEY` | Not called for real. Check with `npm run ai:check` (Models API, free) and `npm run test:live`. |
+| Model availability for this account | `ANTHROPIC_API_KEY` | `claude-opus-5-5` is a current model id; whether this key can use it is checked at startup and by `npm run ai:check` |
+| Semantic alignment with real embeddings, and calibrated thresholds | `VOYAGE_API_KEY` | Not called for real; thresholds 0.60/0.45 stay provisional until `npm run eval:semantic` runs with a key |
+| Password-reset, contact and reminder emails | `SMTP_*` (+ `SMTP_TEST_TO` for tests) | Messages are built and sent through nodemailer in tests; no real SMTP delivery |
+| Server-side PDF in production | Chromium on the server: the `Dockerfile` includes it (`render.yaml`, 2 GB plan) | The Docker image was built and tested locally (PDFs in all three templates, OCR, health check, 512 MB/1 GB/2 GB memory limits). Not deployed to Render. Render's native runtime (`render.native.yaml`) has no Chrome and uses browser printing |
 
 ## 4. Partially implemented
 
 | Feature | What's missing |
 |---|---|
-| Semantic matching | Similarity thresholds (0.60 / 0.45) are provisional until `npm run eval:semantic` is run with a real key |
-| Employer verification | Manual admin review with an email-domain signal. No automatic proof such as a code sent to a company address |
-| Admin roles | Assigned with `npm run set-role`; there is no user-management screen |
-| Moderation | No notification to authors when content is hidden; no appeal flow |
-| Page-break markers in the preview | Approximate; the PDF itself is exact |
-| Reminders | Email only (no push); the sweep runs inside the web process |
+| Semantic thresholds | Provisional until calibrated with a real key |
+| Employer verification | Manual admin review with an email-domain signal; no automated proof (e.g. a code sent to a company address) |
+| Admin roles | Assigned with `npm run set-role`; no user-management screen |
+| Moderation appeals | Authors are notified when content is hidden, but cannot appeal in the app |
+| OCR | English only; tuned for typed resumes (handwriting is not supported) |
 
 ## 5. Not implemented
 
-* Pricing and billing (there is no real pricing model, so no page).
+* Pricing and billing (there is no pricing model).
 * Push or SMS notifications.
 * A user-management admin screen.
+* Automated email open/reply tracking for A/B tests (deliberately not built: it would need consent and tracking infrastructure; outcomes are recorded by the user).
 
 ## 6. Intentionally deferred
 
 | Item | Why |
 |---|---|
-| OCR for scanned PDFs | Needs Tesseract (not installed here, not on Render's native runtime) or a hosted OCR service; a JS port would download models at runtime. Scanned files are rejected with a clear message. |
-| Server-side PDF rendering | Needs a headless browser on the server. The browser print path already produces exact, selectable text and is now verified automatically. |
-| Vector database | A match compares at most 15 responsibilities with 80 bullets; an in-memory cache is enough. |
-| Redis for rate limits and caches | Only needed with more than one instance. |
-| Removing leaked secrets from git history | Requires `git filter-repo` and a force push: the owner's decision, after rotating the credentials. |
+| Vector database | A match compares at most 15 responsibilities with 80 bullets; an in-memory cache is enough |
+| Redis for rate limits and caches | Only needed with more than one instance (reminders are already safe across instances) |
+| Removing leaked secrets from git history | Requires `git filter-repo` and a force push: the owner's decision, after rotating the credentials |

@@ -197,10 +197,10 @@ const PortfolioBuilder = () => {
             </div>
           )}
         </div>
-        <div className="hidden xl:block sticky top-20 rounded-xl border border-line overflow-hidden h-[calc(100vh-7rem)] overflow-y-auto custom-scrollbar"><PortfolioView p={previewData} /></div>
+        <div className="hidden xl:block sticky top-20 rounded-xl border border-line overflow-hidden h-[calc(100vh-7rem)] overflow-y-auto custom-scrollbar"><PortfolioView p={previewData} embedded /></div>
       </div>
       <input ref={fileRef} type="file" accept="image/png,image/jpeg,image/webp" className="hidden" onChange={(e) => { upload(e.target.files?.[0]); e.target.value = ''; }} />
-      <Modal isOpen={previewOpen} onClose={() => setPreviewOpen(false)} title="Preview" fullWidth><div className="-mx-5 -my-4"><PortfolioView p={previewData} /></div></Modal>
+      <Modal isOpen={previewOpen} onClose={() => setPreviewOpen(false)} title="Preview" fullWidth><div className="-mx-5 -my-4"><PortfolioView p={previewData} embedded /></div></Modal>
       <ConfirmDialog open={confirmGen} title="Fill portfolio from resume?" confirmText="Fill from resume" onCancel={() => setConfirmGen(false)} onConfirm={generate}
         message="Name, headline, about, skills, projects and experience will be replaced with content from the selected resume. Your URL, design and privacy settings are kept." />
     </DashboardLayout>

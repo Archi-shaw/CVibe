@@ -10,8 +10,9 @@ const make = (opts) => rateLimit({ standardHeaders: 'draft-7', legacyHeaders: fa
 const userOrIp = (req) => (req.user ? `u:${req.user._id}` : ipKeyGenerator(req.ip));
 
 module.exports = {
-  apiLimiter: make({ windowMs: 60 * 1000, limit: 300, message: 'Too many requests. Please slow down.' }),
-  // RATE_LIMIT_AUTH exists for test environments that sign up many users from one address.
+  // RATE_LIMIT_API and RATE_LIMIT_AUTH exist for test environments that drive many users from one
+  // address. Production keeps the defaults (300 requests a minute, 20 sign-in attempts per 15 minutes).
+  apiLimiter: make({ windowMs: 60 * 1000, limit: Number(process.env.RATE_LIMIT_API) || 300, message: 'Too many requests. Please slow down.' }),
   authLimiter: make({ windowMs: 15 * 60 * 1000, limit: Number(process.env.RATE_LIMIT_AUTH) || 20, message: 'Too many attempts. Please wait 15 minutes and try again.' }),
   passwordResetLimiter: make({ windowMs: 60 * 60 * 1000, limit: 5, message: 'Too many reset requests. Please try again later.' }),
   aiLimiter: make({ windowMs: 10 * 60 * 1000, limit: 40, keyGenerator: userOrIp, message: 'AI request limit reached. Please wait a few minutes.' }),

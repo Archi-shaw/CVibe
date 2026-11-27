@@ -1,20 +1,24 @@
-# Render Blueprint: one web service — the API also serves the built frontend (same origin, so the
-# HttpOnly session cookie works with SameSite=Lax). Secrets are set in the Render dashboard.
+# Render Blueprint: one web service built from the Dockerfile. The API also serves the built
+# frontend (same origin, so the HttpOnly session cookie works with SameSite=Lax), and the image
+# includes Chromium for server-side PDFs. Secrets are entered in the Render dashboard
+# (sync: false) and never stored here.
+#
+# Plan: the image needs about 540 MB at peak (measured locally) and was killed at a 512 MB limit,
+# so this uses 1c-2g (1 CPU, 2 GB). For a 512 MB plan, use render.native.yaml instead (no
+# Chromium; the editor falls back to browser printing): pick it in the dashboard's
+# "Blueprint Path" field when you create the Blueprint.
+#
+# Deploys: Render deploys every push to the linked branch unless autoDeployTrigger says otherwise.
 services:
   - type: web
     name: cvibe
-    runtime: node
-    plan: starter
-    buildCommand: npm run install:all && npm run build
-    startCommand: npm start
+    runtime: docker
+    plan: 1c-2g
+    dockerfilePath: ./Dockerfile
+    dockerContext: .
     healthCheckPath: /api/health
     envVars:
-      - key: NODE_ENV
-        value: production
-      - key: NODE_VERSION
-        value: 22.12.0
-      - key: SERVE_FRONTEND
-        value: "true"
+      # NODE_ENV, SERVE_FRONTEND, PDF_CHROME_PATH and PDF_CHROME_NO_SANDBOX are set in the image.
       - key: TRUST_PROXY
         value: "1"
       - key: MONGODB_URL
@@ -37,7 +41,11 @@ services:
         sync: false
       - key: SMTP_PASS
         sync: false
+      - key: SMTP_SECURE
+        sync: false
       - key: MAIL_FROM
         sync: false
       - key: CONTACT_INBOX
+        sync: false
+      - key: SMTP_TEST_TO
         sync: false

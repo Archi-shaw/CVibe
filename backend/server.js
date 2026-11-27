@@ -8,8 +8,26 @@ const { embeddingStatus } = require('./services/embeddings');
 const { isConfigured: mailConfigured } = require('./services/mailer');
 const { startReminderScheduler } = require('./services/reminders');
 
+// Deployment configuration problems (names only, never values). In production an error stops the
+// server, so a misconfigured deploy fails its health check instead of running half-broken.
+function checkConfiguration() {
+  const fs = require('fs');
+  const path = require('path');
+  const { productionChecks } = require('./config/checks');
+  const { errors, warnings } = productionChecks(env, {
+    frontendBuilt: fs.existsSync(path.join(__dirname, '..', 'frontend', 'vite-project', 'dist', 'index.html')),
+    pdf: require('./services/pdf/renderer').status(),
+    ocrAvailable: require('./services/parsing/ocr').isAvailable(),
+    mailProblems: require('./services/mailer').validateConfig(),
+  });
+  for (const w of warnings) logger.warn(`Configuration: ${w}`);
+  if (errors.length && env.isProd) throw new Error(`Configuration errors: ${errors.join(' ')}`);
+  for (const e of errors) logger.warn(`Configuration: ${e}`);
+}
+
 async function start() {
   assertEnv();
+  checkConfiguration();
   await connectDb(env.MONGODB_URL);
   const app = createApp();
   app.listen(env.PORT, () => {
@@ -18,8 +36,6 @@ async function start() {
   });
   startReminderScheduler();
   if (mailConfigured()) {
-    const problems = require('./services/mailer').validateConfig();
-    if (problems.length) logger.warn('Email configuration problems', { problems });
     require('./services/mailer').verifyConnection().then((v) => (v.ok ? logger.info('SMTP connection verified') : logger.error('SMTP connection failed', { code: v.error })));
   }
   if (ai.isConfigured()) {

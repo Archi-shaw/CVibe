@@ -116,6 +116,10 @@ async function exportPdf(req, res) {
   res.setHeader('Content-Disposition', `${req.query.disposition === 'inline' ? 'inline' : 'attachment'}; filename="${file}"; filename*=UTF-8''${encodeURIComponent(file)}`);
   res.setHeader('Cache-Control', 'no-store');
   res.setHeader('Content-Length', pdf.length);
+  // A CSP with object-src 'none' stops Chrome's built-in PDF viewer, so the inline preview would be
+  // blank. CSP adds nothing to a binary PDF; framing stays same-origin only (X-Frame-Options).
+  res.removeHeader('Content-Security-Policy');
+  res.setHeader('X-Frame-Options', 'SAMEORIGIN');
   res.end(pdf);
 }
 

@@ -52,6 +52,8 @@ test('each template: one A4 page of selectable text in reading order, with its o
     const res = await getPdf(c, `/api/resumes/${resumeId}/pdf`).expect(200);
     assert.equal(res.headers['content-type'], 'application/pdf');
     assert.equal(res.headers['cache-control'], 'no-store');
+    assert.equal(res.headers['x-frame-options'], 'SAMEORIGIN');
+    assert.equal(res.headers['content-security-policy'], undefined, 'no CSP, so Chrome can show the inline preview');
     assert.match(res.headers['content-disposition'], /^attachment; filename="PDF-minimal\.pdf"/);
     const pdf = res.body;
     assert.equal(pdf.subarray(0, 5).toString(), '%PDF-');
@@ -85,6 +87,19 @@ test('Letter size, and a long resume flows onto several pages without orphaned s
     assert.ok(!headings.has(last.toLowerCase()), `page ${p.num} ends with the heading "${last}"`);
   });
   assert.ok(r.text.includes('Delivered project 14.5'), 'nothing is cut off');
+});
+
+test('short entries never split across pages; a very long entry splits instead of leaving page 1 empty', async () => {
+  const entry = (co, n) => ({ id: co, title: 'Engineer', subtitle: co, startDate: '2019-01', endDate: '2020-01', bullets: Array.from({ length: n }, (_, k) => `Item ${k + 1} at ${co}: built and ran a Node.js service with MongoDB for checkout and billing.`) });
+  for (const t of ['minimal', 'modern', 'academic']) {
+    const short = await parse(await renderer.renderResumePdf(base(t, { sections: [{ id: 'sx', type: 'experience', title: 'Experience', items: ['A1', 'B2', 'C3', 'D4', 'E5', 'F6', 'G7', 'H8', 'I9'].map((co) => entry(co, 5)) }] })));
+    assert.ok(short.total >= 2, `${t}: needs two pages, got ${short.total}`);
+    for (const co of ['A1', 'B2', 'C3', 'D4', 'E5', 'F6', 'G7', 'H8', 'I9']) assert.equal(short.pages.filter((p) => p.text.includes(`at ${co}:`)).length, 1, `${t}: ${co} split across pages`);
+    const long = await parse(await renderer.renderResumePdf(base(t, { sections: [{ id: 'sx', type: 'experience', title: 'Experience', items: ['Acme', 'Globex', 'Initech'].map((co) => entry(co, 25)) }] })));
+    const perPage = long.pages.map((p) => (p.text.match(/Item \d+ at/g) || []).length);
+    assert.ok(perPage[0] >= 20, `${t}: page 1 holds only ${perPage[0]} bullets (${perPage.join('/')})`);
+    assert.equal(perPage.reduce((a, b) => a + b, 0), 75, `${t}: every bullet is printed`);
+  }
 });
 
 test('saved versions export their own snapshot; filenames are sanitized', async () => {

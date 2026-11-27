@@ -28,8 +28,11 @@ function Entry({ entry, type, tagStyle }) {
   if (type === 'languages') {
     return <div className="cv-skillrow"><b>{entry.title}</b>{entry.subtitle ? ` — ${entry.subtitle}` : ''}</div>;
   }
+  // Short entries move to the next page whole. Long ones (more than 8 bullets) may split between
+  // bullets, so a single big entry doesn't leave most of a page empty; the title stays with them.
+  const long = (entry.bullets || []).filter((b) => String(b).trim()).length > 8;
   return (
-    <div className="cv-entry">
+    <div className={long ? 'cv-entry cv-entry-split' : 'cv-entry'}>
       <div className="cv-row">
         <div><span className="cv-title">{entry.title}</span>{subParts && <span className="cv-sub">{entry.title ? ' — ' : ''}{subParts}</span>}</div>
         {range && <span className="cv-date">{range}</span>}

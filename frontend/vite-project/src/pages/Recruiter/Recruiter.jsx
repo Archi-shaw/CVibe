@@ -117,7 +117,7 @@ const Recruiter = () => {
           {sent.data && !sent.data.length && <p className="p-6 text-sm text-muted text-center">No invitations sent yet.</p>}
         </div>
       )}
-      <Modal isOpen={Boolean(view)} onClose={() => setView(null)} title={view?.displayName} fullWidth><div className="-mx-5 -my-4">{view && <PortfolioView p={view} />}</div></Modal>
+      <Modal isOpen={Boolean(view)} onClose={() => setView(null)} title={view?.displayName} fullWidth><div className="-mx-5 -my-4">{view && <PortfolioView p={view} embedded />}</div></Modal>
       <Modal isOpen={Boolean(invite)} onClose={() => setInvite(null)} title={`Invite ${invite?.name} to interview`} footer={<><button type="button" className="btn-secondary" onClick={() => setInvite(null)}>Cancel</button><button type="button" className="btn-primary" disabled={busy || !invite?.company || !invite?.role || (invite?.message || '').length < 10} onClick={sendInvite}>{busy && <Spinner />} Send</button></>}>
         {invite && <div className="space-y-3">
           <div className="grid grid-cols-2 gap-3"><Field label="Company" required><input className="input" value={invite.company} onChange={(e) => setInvite({ ...invite, company: e.target.value })} /></Field><Field label="Role" required><input className="input" value={invite.role} onChange={(e) => setInvite({ ...invite, role: e.target.value })} /></Field></div>

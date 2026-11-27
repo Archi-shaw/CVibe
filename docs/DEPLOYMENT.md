@@ -1,0 +1,177 @@
+# Deployment guide
+
+How to rotate the leaked credentials, deploy CVibe to Render, and check a deployment. Nothing in
+this guide has been run against a live Render service or the production database: the steps were
+written from the repository, a local Docker build of the image, and Render's documentation
+(Blueprint spec, Docker and web-service pages, read on 28 November 2026).
+
+## 1. Rotate the leaked credentials first
+
+The public repository's history contains `backend/.env` (commits `28e7998` as `backened/.env`,
+then `544bef7` as `backend/.env`; untracked in `85ac7ba`). It holds the MongoDB Atlas connection
+string with a database user's password, and `JWT_SECRET`. Your local `backend/.env` still holds
+those same values. Treat both as known to anyone. Do this before deploying.
+
+**MongoDB Atlas password**
+
+1. Sign in to MongoDB Atlas, open the project, then **Security → Database Access**.
+2. Find the database user named in the leaked connection string. Either **Edit → Edit Password →
+   Autogenerate**, or (cleaner) add a new database user with the least privileges the app needs
+   (read and write on the CVibe database only) and delete the old user afterwards.
+3. Copy the new connection string (the cluster's **Connect → Drivers** dialog) and put the new
+   password in it. Atlas menu names change from time to time; the steps are what matters.
+4. Put it in your local `backend/.env` as `MONGODB_URL` and in Render (step 3 of section 2).
+5. **Network Access:** if `0.0.0.0/0` (anywhere) is allowed, replace it with Render's outbound IP
+   addresses (Render lists them in the service's **Connect** menu) plus your own address for local
+   work.
+6. Optional: check the project's activity feed and the database access logs for connections you
+   don't recognize since August 2025.
+
+**`JWT_SECRET`**
+
+1. Generate a new secret locally (prints only to your terminal):
+   `node -e "console.log(require('crypto').randomBytes(48).toString('hex'))"`
+2. Put it in your local `backend/.env`.
+3. On Render, the Blueprint generates a fresh random `JWT_SECRET` for a new service. For an
+   existing service, set a new value in **Environment** and redeploy.
+4. Rotating it signs every user out. That is expected.
+
+**Uploaded photos.** `backend/uploads/` (12 profile photos and resume thumbnails) is also in the
+public history. Rotation cannot fix that; only a history purge can (below). If those images show
+real people other than you, consider the purge, not just the rotation.
+
+**Optional: purge the files from history.** This rewrites every commit and needs a force push, so
+every clone and fork must be re-cloned, and GitHub may keep cached views until its support removes
+them. It is your decision, after the rotation. With
+[`git filter-repo`](https://github.com/newren/git-filter-repo) installed, in a **fresh mirror
+clone** (not your working copy):
+
+```bash
+git clone --mirror https://github.com/Archi-shaw/CVibe.git cvibe-purge.git
+```
+
+```bash
+cd cvibe-purge.git && git filter-repo --invert-paths --path backend/.env --path backened/.env --path backend/uploads --path backend/node_modules
+```
+
+Inspect the result (`git log --all --stat`), then push it with `git push --force --mirror` only
+when you have decided to. Nothing in this repository has done or will do this for you.
+
+## 2. Deploy to Render
+
+There are two Blueprints:
+
+| File | Runtime | Plan | Server PDFs | Notes |
+|---|---|---|---|---|
+| `render.yaml` (recommended) | Docker (`Dockerfile`) | `1c-2g` (1 CPU, 2 GB) | Yes (Chromium in the image) | Measured locally: about 310 MB idle, 540 MB peak with four PDFs and a 3-page OCR at once |
+| `render.native.yaml` | Node | `0.5c-512mb` | No: the editor uses browser printing | The Docker image was killed at 512 MB under that load; with PDFs off it peaked at 380 MB |
+
+1. Rotate the credentials (section 1).
+2. Commit and push the deployment files (`Dockerfile`, `.dockerignore`, `render.yaml`,
+   `render.native.yaml` and the rest of the working tree) when you are ready. **Render deploys
+   every push to the linked branch by default** (`autoDeployTrigger` defaults to `commit`).
+3. Render dashboard → **New → Blueprint** → connect the GitHub repository → **Blueprint Path**:
+   `render.yaml` (or `render.native.yaml`). Render prompts for each `sync: false` variable **only
+   when it first creates the service**:
+   * `MONGODB_URL`: the new Atlas connection string.
+   * `APP_URL`: the service's public URL, e.g. `https://cvibe.onrender.com`. Render shows the real
+     address only after creation if the name is taken; update `APP_URL` then and redeploy.
+   * `CORS_ORIGINS`: the same URL (only needed for a separately hosted frontend, harmless otherwise).
+   * Leave `ANTHROPIC_API_KEY`, `VOYAGE_API_KEY` and the `SMTP_*` values empty if you don't have
+     them yet; the app runs without them and says which features are off.
+   * `SMTP_TEST_TO`: your own address, if you set SMTP.
+   * `JWT_SECRET` is generated by Render. Do not paste the leaked one.
+4. Apply. The Docker build takes several minutes (Chromium is a large package).
+5. Run the smoke test (section 3).
+
+**If a Render service already exists** from the previous `render.yaml` (native Node, `starter`):
+the plan names in Render's Blueprint spec are now IDs such as `0.5c-512mb` and `1c-2g`, and the
+old file used `starter`. Check the existing service's runtime and plan in its **Settings**. If you
+cannot switch it to Docker there, create a new service from `render.yaml`, test it on its
+`onrender.com` address, then move any custom domain and delete the old service.
+
+**Render specifics** (from Render's docs): Render sets `PORT` (default `10000`), and the app listens
+on whatever `PORT` says. The health check is `healthCheckPath: /api/health`; the Dockerfile's
+`HEALTHCHECK` is for plain Docker and is not what Render uses. `TRUST_PROXY=1` is set so rate limits
+see the real client address behind Render's proxy.
+
+**Other hosts.** The image is a plain Docker image:
+
+```bash
+docker build -t cvibe .
+```
+
+```bash
+docker run --rm -p 8000:8000 --env-file /path/to/production.env cvibe
+```
+
+Give it at least 1 GB of memory, and set the same variables as above (`NODE_ENV`,
+`SERVE_FRONTEND`, `PDF_CHROME_PATH` and `PDF_CHROME_NO_SANDBOX` are already set in the image).
+
+**Check the configuration before or after deploying.** `npm run check:env` (in `backend/`) lists
+which variables are set (never their values), then errors, warnings and notes; add `-- --connect`
+to also ping MongoDB. In production the server refuses to start on an error (for example the
+example `JWT_SECRET`, or `COOKIE_SAMESITE=none` without secure cookies) and logs every warning.
+
+## 3. Production smoke test
+
+Run this after every deployment that changes the image, the configuration or the database. Use a
+throwaway test account with an address you own, and delete it at the end. `<app>` is the public
+URL. Commands marked *shell* run in the Render **Shell** tab (paid plans), from `/app` for Docker
+or the repository root for native.
+
+**Platform**
+
+- [ ] Render shows the deploy as **Live**, and the health check passes.
+- [ ] `curl -s <app>/api/health` returns `{"data":{"status":"ok",...}}`.
+- [ ] The logs show `MongoDB connected` and `CVibe API listening`, no `Configuration:` errors, and
+      only the warnings you expect. With keys set: `AI model verified` and/or `SMTP connection verified`.
+- [ ] *shell:* `node backend/scripts/check-env.js --connect` ends with "no blocking problems" and a
+      MongoDB ping.
+- [ ] `curl -sI <app>/` shows `Strict-Transport-Security`, `Content-Security-Policy` and
+      `X-Frame-Options: SAMEORIGIN`. `curl -s <app>/api/capabilities` (signed out) returns 401.
+- [ ] A deep link such as `<app>/resumes` loads the app (it redirects to sign-in).
+
+**Accounts**
+
+- [ ] Sign up with the test account. In the browser's dev tools the `cvibe_session` cookie is
+      `HttpOnly`, `Secure` and `SameSite=Lax`.
+- [ ] Reload: still signed in. Sign out, sign back in.
+- [ ] *shell:* `cd backend && npm run set-role -- <your admin email> admin` for your real admin
+      account; sign in again and open `/admin`.
+
+**Resumes and PDFs**
+
+- [ ] Create a resume, edit it, wait for "Saved", reload: the changes are kept.
+- [ ] Switch between the three templates.
+- [ ] Docker: **Download PDF** gives a PDF whose text can be selected; **Preview PDF** shows it
+      inside the editor. Native: the editor offers **Print / Save as PDF** instead, and it works.
+- [ ] Import a normal PDF and a DOCX; the review screen shows the sections.
+- [ ] Import a scanned (image-only) PDF: the OCR notice appears and the text is readable.
+
+**Career tools**
+
+- [ ] Paste a job description in the job matcher: requirements are extracted, a score and
+      explanations appear.
+- [ ] Add an application and drag it to another column; reload: it stays there.
+- [ ] Save a resume version and compare it with the current resume.
+- [ ] Publish the portfolio and open `/p/<slug>` in a private window: no email address unless you
+      chose to show it. Unpublish it again.
+
+**Optional services (only if configured)**
+
+- [ ] *shell:* `cd backend && npm run ai:check` → OK for your `AI_MODEL`. Then run one AI review in
+      the analyzer: the result is labeled AI-generated.
+- [ ] Voyage: run a job match; the "responsibility alignment" section appears.
+- [ ] *shell:* `cd backend && npm run email:test` → one email arrives at `SMTP_TEST_TO`. Request a
+      password reset for the test account; the link opens `APP_URL`.
+- [ ] Admin → Email: "SMTP is configured".
+
+**Finish**
+
+- [ ] Delete the test account (Settings → Delete account).
+- [ ] Note the deploy that passed. If anything failed, use Render's **Rollback** to the previous
+      deploy and fix forward.
+
+Not covered by this checklist: load testing, a security scan of the running service, and a
+container image vulnerability scan (no scanner was available when this was written).

@@ -69,7 +69,7 @@ export default function ContactInbox({ onChange }) {
           <ul className="card divide-y divide-line">
             {list.data.map((m) => (
               <li key={m.id}>
-                <button type="button" onClick={() => setSelected(m.id)} aria-current={selected === m.id} className={`w-full text-left p-3 hover:bg-surface-2 ${selected === m.id ? 'bg-primary/5' : ''}`}>
+                <button type="button" onClick={() => { setSelected(m.id); if (!m.read) { list.setData((items) => items.map((x) => (x.id === m.id ? { ...x, read: true } : x))); setTimeout(onChange, 300); } }} aria-current={selected === m.id} className={`w-full text-left p-3 hover:bg-surface-2 ${selected === m.id ? 'bg-primary/5' : ''}`}>
                   <div className="flex items-center gap-2">{!m.read && <span className="w-2 h-2 rounded-full bg-primary shrink-0" aria-label="Unread" />}<span className={`text-sm truncate ${m.read ? '' : 'font-semibold'}`}>{m.name}</span><span className="text-xs text-subtle ml-auto shrink-0">{timeAgo(m.createdAt)}</span></div>
                   <p className="text-xs text-muted truncate mt-0.5">{m.topic} · {m.preview}</p>
                   <Badge className="mt-1" tone={RESPONSE[m.responseStatus][1]}>{RESPONSE[m.responseStatus][0]}</Badge>

@@ -3,6 +3,15 @@
 26 November 2026. Scope: the local repository at `/home/user/Documents/cvibe` (branch `main`,
 remote `Archi-shaw/CVibe`, public). Nothing was committed or pushed; no history was rewritten.
 
+
+> **Update, 28 November 2026 (feature-completion pass).** This report describes the release-hardening
+> pass. The later feature-completion pass is summarized in [`HANDOVER.md`](../HANDOVER.md) and
+> [`FEATURE_STATUS.md`](../FEATURE_STATUS.md); its security review is in section 11 below. The
+> staged untracking described in section 6 has since been committed and pushed by the owner
+> (`85ac7ba`, verified on the remote); the credentials still need rotating. Release preparation
+> also found the same credentials in an earlier misspelled path, `backened/.env` (commit
+> `28e7998`); any history purge must include it. Rotation steps: [`DEPLOYMENT.md`](DEPLOYMENT.md).
+
 ## 1. What was already working
 
 The handover claims were re-checked by running the code, not by reading files:
@@ -162,3 +171,39 @@ AI controls explain that they are not configured.
 
 What this assessment does **not** claim: no real AI, embedding or email call was made; no public
 deployment was performed or verified.
+
+## 11. Security review of the feature-completion pass
+
+Checked by reading the new code and by tests:
+
+* **Access control.** Every new route requires a session except the public portfolio. Every
+  `/api/admin/*` route requires the admin role (tested, including for recruiters). New user-data
+  queries are scoped by `userId`, and links a user supplies (soft skill → resume entry, version →
+  application, A/B versions, PDF of a version) are checked to be their own; other users get 404.
+* **Suspension.** Blocks sign-in, ends sessions through the token version, and is refused for
+  admins and for oneself. A note is required.
+* **External services.** Prompts and embeddings carry no email, phone, location or links (tested).
+  The Anthropic client ignores `ANTHROPIC_BASE_URL` and `ANTHROPIC_AUTH_TOKEN` from the
+  environment. Keys are never logged or returned; `/api/capabilities` reports only whether each
+  service is configured.
+* **Email.** The test email can only go to `SMTP_TEST_TO`; there is no free-form recipient. The
+  delivery log stores error codes, not addresses or content.
+* **PDF rendering.** Chrome runs headless, offline, with JavaScript disabled; only the owner's
+  photo is embedded as a data URL. The PDF response drops the SPA's CSP (needed for Chrome's PDF
+  viewer), allows same-origin framing only, and is `no-store`. Renders are queued, time-limited and
+  rate-limited (30 per 10 minutes per user).
+* **OCR.** Runs in a worker thread with a hard timeout, a page limit and a queue; nothing is
+  written to disk. Uploads keep the existing magic-byte checks and size limits.
+* **Personality data.** Self-reported only, never inferred; hidden from the portfolio unless the
+  user turns it on.
+* **Test-only code.** `e2e/fake-providers.js` is loaded only by `e2e/start-server.js` when
+  `E2E_FAKES=1`; production code never imports it. `RATE_LIMIT_API`/`RATE_LIMIT_AUTH` are unset in
+  production and documented as test-only.
+* **Dependencies.** Added: `tesseract.js`, `@tesseract.js-data/eng`, `playwright-core`.
+  `npm audit`: 0 vulnerabilities in all three packages.
+* **Logs.** No request bodies, resume text, prompts, email addresses or keys are logged; AI usage is
+  logged as token counts. Fixed in this review: failed password-reset and contact-forwarding
+  emails logged the SMTP error message, which can contain the recipient's address; they now log
+  only an error code.
+
+Not covered: no penetration test, no load test, and no review of a real deployment.

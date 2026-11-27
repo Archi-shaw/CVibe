@@ -36,6 +36,9 @@
 .cv .cv-sub { color: var(--cv-muted); }
 .cv .cv-tags { color: var(--cv-muted); font-size: 0.95em; }
 .cv .cv-heading { break-after: avoid; page-break-after: avoid; }
+.cv .cv-entry-split { break-inside: auto; page-break-inside: auto; }
+.cv .cv-entry-split > .cv-row { break-after: avoid; page-break-after: avoid; }
+.cv .cv-entry-split li { break-inside: avoid; page-break-inside: avoid; }
 .cv .cv-skillrow { margin-top: 0.8mm; }
 .cv .cv-skillrow b { font-weight: 600; }
 
