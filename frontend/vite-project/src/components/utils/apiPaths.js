@@ -1,22 +1,118 @@
-export const BASE_URL = 'https://cvibe-backened.onrender.com';
+// API base URL. Empty string = same origin (Vite dev proxy, or the backend serving the built app).
+// Set VITE_API_URL only when the API is deployed on a different origin.
+export const BASE_URL = (import.meta.env.VITE_API_URL || '').replace(/\/$/, '');
 
-//utils/api/path
-export const API_PATHS ={
-    AUTH: {
-        REGISTER: `/api/auth/register`,  // signup
-        LOGIN: `/api/auth/login`,  // Authenticate user and return JWT tokens
-        GET_PROFILE: `/api/auth/profile`, // get all user loged-in profiles
-    },
-    RESUME:{
-        CREATE: `/api/resume`,   // POST- Create a new resume
-        GET_ALL: `/api/resume`,  // GET- get all resumes 
-        GET_BY_ID: (id) => `/api/resume/${id}`,  // GET- get all resumes by their id
-        UPDATE: (id) => `/api/resume/${id}`, // PUT- update the existing resume
-        DELETE: (id) => `/api/resume/${id}`,  // DELETE - delete a resume
-        UPLOAD_IMAGES: (id) => `/api/resume/${id}/upload-images`, // PUT - upload resume thumbnail and image
-    },
-    IMAGE:{
-        UPLOAD_IMAGES: `/api/auth/upload-image`,
-    },
+export const API_PATHS = {
+  AUTH: {
+    CSRF: '/api/auth/csrf',
+    REGISTER: '/api/auth/register',
+    LOGIN: '/api/auth/login',
+    LOGOUT: '/api/auth/logout',
+    LOGOUT_ALL: '/api/auth/logout-all',
+    ME: '/api/auth/me',
+    SESSION: '/api/auth/session',
+    FORGOT: '/api/auth/forgot-password',
+    RESET: '/api/auth/reset-password',
+    CHANGE_PASSWORD: '/api/auth/change-password',
+  },
+  USER: {
+    ME: '/api/users/me',
+    AVATAR: '/api/users/me/avatar',
+    EXPORT: '/api/users/me/export',
+    REMINDERS: '/api/users/me/reminders',
+    EXPERIENCE_ENTRIES: '/api/users/me/experience-entries',
+  },
+  RESUME: {
+    CREATE: '/api/resumes',
+    GET_ALL: '/api/resumes',
+    GET_BY_ID: (id) => `/api/resumes/${id}`,
+    PDF: (id, { version, inline } = {}) => `/api/resumes/${id}/pdf${version || inline ? '?' : ''}${[version && `version=${version}`, inline && 'disposition=inline'].filter(Boolean).join('&')}`,
+    UPDATE: (id) => `/api/resumes/${id}`,
+    DELETE: (id) => `/api/resumes/${id}`,
+    DUPLICATE: (id) => `/api/resumes/${id}/duplicate`,
+    IMPORT_PARSE: '/api/resumes/import/parse',
+    VERSIONS: (id) => `/api/resumes/${id}/versions`,
+    VERSION: (id, vid) => `/api/resumes/${id}/versions/${vid}`,
+    VERSION_RESTORE: (id, vid) => `/api/resumes/${id}/versions/${vid}/restore`,
+    VERSION_DUPLICATE: (id, vid) => `/api/resumes/${id}/versions/${vid}/duplicate`,
+    VERSION_COMPARE: (id, a, b) => `/api/resumes/${id}/versions/compare?a=${a}&b=${b}`,
+  },
+  JOBS: {
+    LIST: '/api/jobs',
+    CREATE: '/api/jobs',
+    PREVIEW: '/api/jobs/preview',
+    EXTRACT_TEXT: '/api/jobs/extract-text',
+    ONE: (id) => `/api/jobs/${id}`,
+  },
+  ANALYSIS: {
+    RESUME: '/api/analysis/resume',
+    MATCH: '/api/analysis/match',
+    LIST: '/api/analysis',
+    ONE: (id) => `/api/analysis/${id}`,
+  },
+  AI: {
+    STATUS: '/api/ai/status',
+    BULLETS: '/api/ai/bullets',
+    COVER_LETTER: '/api/ai/cover-letter',
+    FRAME_EXPERIENCE: '/api/ai/frame-experience',
+    SUMMARY: '/api/ai/summary',
+    REWRITE: '/api/ai/rewrite',
+  },
+  COVER_LETTERS: {
+    LIST: '/api/cover-letters',
+    ONE: (id) => `/api/cover-letters/${id}`,
+    DUPLICATE: (id) => `/api/cover-letters/${id}/duplicate`,
+  },
+  APPLICATIONS: {
+    LIST: '/api/applications',
+    UPCOMING: '/api/applications/upcoming',
+    ONE: (id) => `/api/applications/${id}`,
+  },
+  PORTFOLIO: {
+    ME: '/api/portfolio',
+    SLUG: (slug) => `/api/portfolio/slug-available?slug=${encodeURIComponent(slug)}`,
+    FROM_RESUME: (id) => `/api/portfolio/from-resume/${id}`,
+    IMAGE: '/api/portfolio/image',
+    PUBLISH: '/api/portfolio/publish',
+    UNPUBLISH: '/api/portfolio/unpublish',
+    PUBLIC: (slug) => `/api/public/portfolio/${encodeURIComponent(slug)}`,
+  },
+  ANALYTICS: '/api/analytics',
+  AB: { VERSIONS: '/api/ab/versions', COMPARE: (a, b) => `/api/ab/compare?a=${a}&b=${b}` },
+  NOTIFICATIONS: { LIST: '/api/notifications', READ_ALL: '/api/notifications/read', READ: (id) => `/api/notifications/${id}/read` },
+  COMMUNITY: {
+    LIST: '/api/community',
+    ONE: (id) => `/api/community/${id}`,
+    VOTE: (id) => `/api/community/${id}/vote`,
+    REPORT: (id) => `/api/community/${id}/report`,
+    COMMENTS: (id) => `/api/community/${id}/comments`,
+    COMMENT: (id, cid) => `/api/community/${id}/comments/${cid}`,
+    COMMENT_VOTE: (id, cid) => `/api/community/${id}/comments/${cid}/vote`,
+    COMMENT_REPORT: (id, cid) => `/api/community/${id}/comments/${cid}/report`,
+    MODERATION: '/api/community/moderation',
+  },
+  RECRUITER: {
+    CANDIDATES: '/api/recruiter/candidates',
+    CANDIDATE: (id) => `/api/recruiter/candidates/${id}`,
+    INVITATIONS: '/api/recruiter/invitations',
+    VERIFICATION: '/api/recruiter/verification',
+  },
+  INVITATIONS: { LIST: '/api/invitations', RESPOND: (id) => `/api/invitations/${id}/respond`, REPORT: (id) => `/api/invitations/${id}/report` },
+  ADMIN: {
+    OVERVIEW: '/api/admin/overview',
+    RECRUITERS: '/api/admin/recruiters',
+    VERIFY: (id) => `/api/admin/recruiters/${id}/verification`,
+    MESSAGES: '/api/admin/messages',
+    MESSAGE: (id) => `/api/admin/messages/${id}`,
+    EMAIL: '/api/admin/email',
+    EMAIL_TEST: '/api/admin/email/test',
+    RUN_REMINDERS: '/api/admin/reminders/run',
+    REPORTS: '/api/admin/reports',
+    REPORT: (type, id) => `/api/admin/reports/${type}/${id}`,
+    REPORT_ACTION: (type, id) => `/api/admin/reports/${type}/${id}/actions`,
+  },
+  CONTACT: '/api/contact',
+  CAPABILITIES: '/api/capabilities',
+};
 
-}
+export const fileUrl = (path) => (!path ? '' : /^(https?:|data:image\/)/.test(path) ? path : `${BASE_URL}${path}`);

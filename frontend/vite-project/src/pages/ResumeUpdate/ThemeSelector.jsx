@@ -1,148 +1,57 @@
-import React from "react";
-import {
-  DUMMY_RESUME_DATA,
-  resumeTemplates,
-  themeColorPalette,
-} from "../../components/utils/data";
-import { LuCircleCheckBig } from "react-icons/lu";
-import { useState, useRef, useEffect } from 'react';
-import Tabs from "../../components/Tabs";
-import TemplateCard from "../../components/Cards/TemplateCard";
-import RenderResume from "../../components/ResumeTemplates/RenderResume";
+import React from 'react';
+import { LuCheck } from 'react-icons/lu';
+import { ResumeDocument } from '../../components/ResumeTemplates/RenderResume';
+import { TEMPLATES } from '../../components/ResumeTemplates/templates';
+import { Field, Select, Toggle } from '../../components/ui';
 
-const TAB_DATA = [{label: "Templates"} ,{label:"Color Palettes"}]
+const ACCENTS = ['#4f46e5', '#7c3aed', '#0f766e', '#1d4ed8', '#b91c1c', '#c2410c', '#334155', '#111827'];
 
-const ThemeSelector = ({
-  selectedTheme,
-  setSelectedTheme,
-  resumeData,
-  onClose,
-}) => {
-  const resumeRef = useRef(null);
-  const [baseWidth, setBaseWidth] = useState(800);
-
-  const [tabValue, setTabValue] = useState("Templates");
-  const [selectedColorPalette, setSelectedColorPalette] = useState({
-    colors: selectedTheme?.colorPalette,
-    index: -1,
-  });
-  const [selectedTemplate, setSelectedTemplate] = useState({
-    theme: selectedTheme?.theme || "",
-    index: -1,
-  });
-
-  // Handle Theme Change
-  const handleThemeSelection = () => {
-    setSelectedTheme({
-      colorPalette: selectedColorPalette?.colors,
-      theme: selectedTemplate?.theme,
-    });
-    onClose();
-  };
-
-  const updateBaseWidth = () => {
-    if (resumeRef.current) {
-      setBaseWidth(resumeRef.current.offsetWidth);
-    }
-  };
-
-  console.log("ThemeSelector resumeData", resumeData);
-console.log("ThemeSelector selectedTemplate", selectedTemplate);
-console.log("ThemeSelector selectedColorPalette", selectedColorPalette);
-
-
-  useEffect(() => {
-    updateBaseWidth();
-    window.addEventListener("resize", updateBaseWidth);
-
-    return () => {
-      window.removeEventListener("resize", updateBaseWidth);
-    };
-  }, []);
-
-return <div className="container mx-auto px-2 md:px-0">
-    <div className="flex items-center justify-between mb-5 mt-2">
-        <Tabs tabs={TAB_DATA} activeTab={tabValue} setActiveTab={setTabValue}/>
-        <button
-            className="btn-small-light p-2"
-            onClick={() => handleThemeSelection()}
-        >
-            <LuCircleCheckBig className="text-[16px]"/>
-            Done
-        </button>
+// Template + style picker. Styling options are limited to choices that keep ATS readability.
+const ThemeSelector = ({ resume, onChange }) => {
+  const style = resume.style || {};
+  const setStyle = (k, v) => onChange({ style: { ...style, [k]: v } });
+  return (
+    <div className="space-y-6">
+      <div>
+        <p className="label">Template</p>
+        <div className="grid grid-cols-3 gap-3">
+          {TEMPLATES.map((t) => {
+            const active = resume.templateId === t.id;
+            return (
+              <button key={t.id} type="button" onClick={() => onChange({ templateId: t.id })} aria-pressed={active}
+                className={`text-left rounded-lg border p-2 transition ${active ? 'border-primary ring-2 ring-[var(--ring)]' : 'border-line hover:border-line-strong'}`}>
+                <div className="relative h-36 overflow-hidden rounded bg-white ring-1 ring-black/5">
+                  <div style={{ transform: 'scale(0.19)', transformOrigin: 'top left', width: 794, pointerEvents: 'none' }} aria-hidden="true">
+                    <ResumeDocument resumeData={{ ...resume, templateId: t.id }} />
+                  </div>
+                  {active && <span className="absolute top-1.5 right-1.5 w-5 h-5 rounded-full bg-primary text-white flex items-center justify-center"><LuCheck size={12} /></span>}
+                </div>
+                <p className="text-xs font-semibold mt-2 text-fg">{t.name}</p>
+                <p className="text-[11px] text-muted leading-snug">{t.description}</p>
+              </button>
+            );
+          })}
+        </div>
+      </div>
+      <div>
+        <p className="label">Accent color</p>
+        <div className="flex flex-wrap items-center gap-2">
+          {ACCENTS.map((c) => (
+            <button key={c} type="button" onClick={() => setStyle('accentColor', c)} aria-label={`Accent ${c}`} aria-pressed={style.accentColor === c}
+              className={`w-7 h-7 rounded-full ring-offset-2 ring-offset-surface ${style.accentColor === c ? 'ring-2 ring-fg' : ''}`} style={{ background: c }} />
+          ))}
+          <label className="flex items-center gap-1.5 text-xs text-muted ml-1">Custom <input type="color" value={style.accentColor || '#4f46e5'} onChange={(e) => setStyle('accentColor', e.target.value)} className="w-7 h-7 rounded cursor-pointer bg-transparent" /></label>
+        </div>
+      </div>
+      <div className="grid sm:grid-cols-3 gap-3">
+        <Field label="Font"><Select value={style.fontFamily || 'sans'} onChange={(e) => setStyle('fontFamily', e.target.value)}><option value="sans">Sans-serif (Helvetica/Arial)</option><option value="serif">Serif (Georgia/Times)</option></Select></Field>
+        <Field label="Spacing"><Select value={style.density || 'comfortable'} onChange={(e) => setStyle('density', e.target.value)}><option value="comfortable">Comfortable</option><option value="compact">Compact (fit more on a page)</option></Select></Field>
+        <Field label="Page size"><Select value={style.pageSize || 'A4'} onChange={(e) => setStyle('pageSize', e.target.value)}><option value="A4">A4</option><option value="Letter">US Letter</option></Select></Field>
+      </div>
+      <Toggle checked={Boolean(style.showPhoto)} onChange={(v) => setStyle('showPhoto', v)} label="Show profile photo (Modern template)"
+        description="Photos are common in some countries but discouraged in others (e.g. US/UK) and are ignored by ATS. Uses your account avatar." />
     </div>
-
-  <div className="grid grid-cols-12 gap-5">
-  {/* Left side: templates and color palettes */}
-  <div className="col-span-12 md:col-span-5 bg-white">
-    <div className="grid grid-cols-2 gap-5 max-h-[80vh] overflow-scroll custom-scrollbar">
-      {tabValue === "Templates" &&
-        resumeTemplates.map((template, index) => (
-          <TemplateCard
-            key={`templates_${index}`}
-            thumbnailing={template.thumbnailing}
-            isSelected={selectedTemplate?.index === index}
-            onSelect={() => {
-              setSelectedTemplate({ theme: template.id, index });
-              setSelectedColorPalette({
-                colors: themeColorPalette.themeOne[0],
-                index: 0,
-              });
-            }}
-          />
-        ))}
-      {tabValue === "Color Palettes" &&
-        themeColorPalette.themeOne.map((colors, index) => (
-          <ColorPalette
-            key={`palette_${index}`}
-            colors={colors}
-            isSelected={selectedColorPalette?.index === index}
-            onSelect={() => setSelectedColorPalette({ colors, index })}
-          />
-        ))}
-    </div>
-  </div>
-
-  {/* Right side: Rendered resume */}
-  <div className="col-span-12 md:col-span-7 bg-white -mr-3" ref={resumeRef}>
-    <RenderResume
-      templateId={selectedTemplate?.theme || ""}
-      resumeData={{
-        ...resumeData,
-        template: {
-          ...(resumeData?.template || {}),
-          theme: selectedTemplate?.theme || resumeData?.template?.theme || "",
-          colorPaletes:
-            selectedColorPalette?.colors ||
-            resumeData?.template?.colorPaletes ||
-            [],
-        },
-      }}
-      containerWidth={baseWidth}
-      colorPaletes={selectedColorPalette?.colors || []}
-    />
-  </div>
-</div>
-
-</div>
+  );
 };
 
 export default ThemeSelector;
-
-
-const ColorPalette = ({ colors, isSelected, onSelect }) => {
-    return (
-        <div
-            className={`h-28 bg-purple-50 flex rounded-lg overflow-hidden border-2 ${isSelected ? "border-purple-500" : "border-none"} p-2`}
-        >
-            {colors.map((color, index) => (
-                <div
-                    key={`color_${index}`}
-                    className="flex-1"
-                    style={{ backgroundColor: color }}
-                    onClick={onSelect}
-                />
-            ))}
-        </div>
-    );
-};

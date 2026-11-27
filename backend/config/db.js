@@ -1,13 +1,12 @@
 const mongoose = require('mongoose');
+const logger = require('../utils/logger');
 
-const connectDb = async () => {
-  try {
-    await mongoose.connect(process.env.MONGODB_URL, {});
-    console.log('MongoDB Connected');
-  } catch (err) {
-    console.error('Error connecting to MongoDB', err);
-    process.exit(1);
-  }
-};
+mongoose.set('strictQuery', true);
+
+async function connectDb(url = process.env.MONGODB_URL) {
+  await mongoose.connect(url, { serverSelectionTimeoutMS: 10000 });
+  logger.info('MongoDB connected');
+  return mongoose.connection;
+}
 
 module.exports = connectDb;

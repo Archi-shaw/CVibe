@@ -1,26 +1,18 @@
-import React from "react";
+import React from 'react';
 
-const Tabs = ({ tabs, activeTab, setActiveTab }) => {
-  return (
-    <div className="flex border-b border-neutral-800 text-sm">
-      {tabs.map((tab, idx) => (
-        <button
-          key={idx}
-          onClick={() => setActiveTab(tab.label)}
-          className={`relative py-2.5 px-4.5 font-medium transition-all duration-300 ease-out border-b-2 ${
-            activeTab === tab.label
-              ? "border-purple-700 text-purple-400"
-              : "border-transparent hover:border-neutral-600 text-neutral-400"
-          }`}
-        >
-          {tab.label}
-          {activeTab === tab.label && (
-            <div className="absolute bottom-0 left-0 w-full h-0.5 bg-gradient-to-r from-purple-500/85 to-purple-700" />
-          )}
+const Tabs = ({ tabs, activeTab, setActiveTab, className = '' }) => (
+  <div role="tablist" className={`flex gap-1 border-b border-line text-sm overflow-x-auto overflow-y-hidden custom-scrollbar ${className}`}>
+    {tabs.map((tab) => {
+      const active = activeTab === tab.label;
+      return (
+        <button key={tab.label} role="tab" aria-selected={active} type="button" onClick={() => setActiveTab(tab.label)}
+          className={`relative inline-flex items-center gap-1.5 py-2.5 px-3 font-medium transition-colors -mb-px border-b-2 whitespace-nowrap cursor-pointer ${active ? 'border-primary text-fg' : 'border-transparent text-muted hover:text-fg'}`}>
+          {tab.icon}{tab.label}
+          {tab.count != null && <span className="chip bg-surface-2 text-muted">{tab.count}</span>}
         </button>
-      ))}
-    </div>
-  );
-};
+      );
+    })}
+  </div>
+);
 
 export default Tabs;

@@ -1,111 +1,61 @@
-import moment from 'moment'
-import html2canvas from 'html2canvas';
+export const validateEmail = (email) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email);
 
-
-export const validateEmail = (email) => {
-const regex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-    return regex.test(email);
+// Human-readable message from an API error envelope ({ error: { message, details } }).
+export function getErrorMessage(error, fallback = 'Something went wrong. Please try again.') {
+  if (error?.code === 'ECONNABORTED') return 'The request timed out. Please try again.';
+  if (!error?.response) return error?.message === 'Network Error' ? 'Cannot reach the server. Check your connection.' : fallback;
+  const e = error.response.data?.error;
+  if (!e) return fallback;
+  if (e.details?.length && e.code === 'BAD_REQUEST') return `${e.message}: ${e.details.map((d) => d.message).join('; ')}`;
+  return e.message || fallback;
 }
 
-// get lightest average color 
-export const getLightColorFromImage = (imageUrl) => {
-    return new Promise((resolve,reject) => {
+export const errorCode = (error) => error?.response?.data?.error?.code;
 
-        //Check if imageUrl is valid or not 
-        if(!imageUrl || typeof imageUrl !== 'string' ){
-            return reject(new Error('Invalid image Url'));
-        } 
+const rtf = typeof Intl !== 'undefined' ? new Intl.RelativeTimeFormat('en', { numeric: 'auto' }) : null;
+export function timeAgo(date) {
+  if (!date) return '';
+  const diff = (new Date(date).getTime() - Date.now()) / 1000;
+  const units = [['year', 31536000], ['month', 2592000], ['week', 604800], ['day', 86400], ['hour', 3600], ['minute', 60]];
+  for (const [u, s] of units) if (Math.abs(diff) >= s) return rtf.format(Math.round(diff / s), u);
+  return 'just now';
+}
 
-        const img = new Image();
+export const formatDate = (d, opts = { month: 'short', day: 'numeric', year: 'numeric' }) => (d ? new Date(d).toLocaleDateString(undefined, opts) : '');
+export const formatDateTime = (d) => (d ? new Date(d).toLocaleString(undefined, { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }) : '');
 
-        // if not a base64 string, set crossOrigin ( important for cors)
-        if(!imageUrl.startsWith('data:')){
-            img.crossOrigin = 'anonymous';
-        } 
-        img.src = imageUrl;
-
-        img.onload = () => {
-            const canvas = document.createElement('canvas');
-            const ctx = canvas.getContext('2d');
-
-            canvas.width = img.width;
-            canvas.height =img.height;
-            ctx.drawImage(img,0,0);
-
-            const imageData = ctx.getImageData(0,0,canvas.width,canvas.height).data;
-
-             let r=0,g=0,b=0,count=0;
-             for(let i=0; i<imageData.length; i+=4){
-               const red = imageData[i];
-                const green = imageData[i+1];
-                const blue = imageData[i+2];
-                const brightness = (red+green+blue)/3;
-
-                if(brightness >180){
-                    r += red;
-                    g += green;
-                    b += blue;
-                    count++;
-                }
-             }
-             if(count == 0){
-                resolve('#fffff');
-             }
-             else{
-                r = Math.round(r/ count);
-                g = Math.round(g/ count);
-                b = Math.round(b/ count);
-                resolve(`rgb(${r},${g},${b})`);
-             }
-        };
-        img.onerror = (error) => {
-            console.error('Error loading image:', error);
-            reject(new Error('Failed to load images:'));
-        };
-    });
+// For <input type="datetime-local"> / <input type="date">
+export const toLocalInput = (d, withTime = true) => {
+  if (!d) return '';
+  const x = new Date(d);
+  const pad = (n) => String(n).padStart(2, '0');
+  const date = `${x.getFullYear()}-${pad(x.getMonth() + 1)}-${pad(x.getDate())}`;
+  return withTime ? `${date}T${pad(x.getHours())}:${pad(x.getMinutes())}` : date;
 };
 
+export const scoreTone = (s) => (s == null ? 'muted' : s >= 80 ? 'good' : s >= 60 ? 'ok' : s >= 40 ? 'warn' : 'bad');
 
-
-export function formatYearMonth(yearMonth){
-    return yearMonth ? moment(yearMonth, "YYYY-MM").format("MMM YYYY"): "";
+export function downloadText(filename, text, type = 'text/plain') {
+  const url = URL.createObjectURL(new Blob([text], { type }));
+  const a = document.createElement('a');
+  a.href = url; a.download = filename; a.click();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
 
-
-export const fixTailwindColors = (element) => {
-    const elements = element.querySelectorAll("*");
-
-    elements.forEach((e1) =>{
-        const style = window.getComputedStyle(e1);
-        ["color","backgroundColor","borderColor"].forEach((prop) => {
-            const value = style[prop];
-            if(value.includes("oklch")){
-                e1.style[prop] = "#000";
-            }
-        })
-    })
+export const copyToClipboard = async (text) => {
+  await navigator.clipboard.writeText(text);
 };
 
-export async function captureElementsAsImage(element) {
-    if(!element) throw new Error("No elements provided");
+export const safeHref = (u) => {
+  const v = String(u || '').trim();
+  if (!v) return '';
+  const full = /^[a-z][a-z0-9+.-]*:/i.test(v) ? v : `https://${v}`;
+  return /^https?:\/\//i.test(full) ? full : '';
+};
 
-    const canvas = await html2canvas(element);
-    return canvas.toDataURL("image/png")
-}
-
-
-// Utility to convert base64 data URL to a File object
-export const dataURLtoFile = (dataUrl, fileName) => {
-  const arr = dataUrl.split(",");
-  const mime = arr[0].match(/:(.*?);/)[1];
-  const bstr = atob(arr[1]);
-  let n = bstr.length;
-  const u8arr = new Uint8Array(n);
-
-  while (n--) {
-    u8arr[n] = bstr.charCodeAt(n);
-  }
-
-  return new File([u8arr], fileName, { type: mime });
-
+// Where a signed-in user lands: the page they were sent away from, else their role's home. Login,
+// Signup and GuestRoute all use this, so they agree no matter which navigation runs first.
+export function postAuthPath(user, from) {
+  if (from && from.startsWith('/') && !from.startsWith('//')) return from;
+  return user?.role === 'recruiter' ? '/recruiter' : '/dashboard';
 }

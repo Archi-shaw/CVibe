@@ -1,74 +1,44 @@
 import React, { useState } from 'react';
-import Input from '../../components/Inputs/Input';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate, Link } from 'react-router-dom';
+import toast from 'react-hot-toast';
+import { LuUpload } from 'react-icons/lu';
 import axiosInstance from '../../components/utils/axiosInstance';
 import { API_PATHS } from '../../components/utils/apiPaths';
+import { getErrorMessage } from '../../components/utils/helper';
+import { Field, Spinner } from '../../components/ui';
 
-const CreateResumeForm = () => {
-  const [title, setTitle] = useState("");
-  const [error, setError] = useState(null);
-
+const CreateResumeForm = ({ onDone }) => {
+  const [title, setTitle] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
   const navigate = useNavigate();
 
-  const handleCreateResume = async (e) => {
+  const handleCreate = async (e) => {
     e.preventDefault();
-
-    if (!title) {
-      setError("Please enter resume title");
-      return;
-    }
-
-    setError("");
-
+    if (!title.trim()) { setError('Please enter a resume title'); return; }
+    setBusy(true); setError('');
     try {
-      const response = await axiosInstance.post(API_PATHS.RESUME.CREATE, {
-        title,
-      });
-      console.log(response.data);
-      if(response?.data?.resume?._id){
-        navigate(`/resume/${response.data?._id}`);
-      }
-    } catch (error) {
-      if (error.response && error.response.data.message) {
-        setError(error.response.data.message);
-      } else {
-        setError("Something went wrong! Please try again.");
-      }
-    }
+      const res = await axiosInstance.post(API_PATHS.RESUME.CREATE, { title: title.trim() });
+      toast.success('Resume created');
+      onDone?.();
+      navigate(`/resume/${res.data.data.id}`);
+    } catch (err) {
+      setError(getErrorMessage(err));
+    } finally { setBusy(false); }
   };
 
   return (
-    <div className="w-full max-w-md mx-auto p-4 sm:p-6 md:p-7">
-      <h3 className='text-lg sm:text-xl font-semibold text-black mb-2'>
-        Create New Resume
-      </h3>
-      <p className='text-xs sm:text-sm text-slate-500 mb-4 sm:mb-6'>
-        Give your resume a title to get started. You can edit all details later as well.
-      </p>
-      
-      <form onSubmit={handleCreateResume}>
-        <Input
-          value={title}
-          onChange={({target}) => setTitle(target.value)}
-          label="Resume title"
-          placeholder="Eg: Milk's Resume"
-          type="text"
-        />
-        
-        {error && (
-          <p className='text-red-500 text-xs sm:text-sm mb-3'>
-            {error}
-          </p>
-        )}
-
-        <button
-          type="submit"
-          className='w-full bg-black text-white py-2 sm:py-2.5 rounded-md hover:bg-purple-400 cursor-pointer transition text-sm sm:text-base'
-        >
-          Create Resume
-        </button>
-      </form>
-    </div>
+    <form onSubmit={handleCreate} className="space-y-4">
+      <div>
+        <h3 className="text-lg font-semibold">Create a new resume</h3>
+        <p className="text-sm text-muted mt-0.5">Give it a name you'll recognize — you can create tailored versions later.</p>
+      </div>
+      <Field label="Resume title" error={error}>
+        <input className="input" autoFocus value={title} onChange={(e) => setTitle(e.target.value)} placeholder="e.g. General SDE Resume" maxLength={120} />
+      </Field>
+      <button type="submit" className="btn-primary w-full" disabled={busy}>{busy && <Spinner />} Create resume</button>
+      <p className="text-center text-sm text-muted">Already have one? <Link to="/resumes/import" className="link inline-flex items-center gap-1" onClick={onDone}><LuUpload /> Import a PDF or DOCX</Link></p>
+    </form>
   );
 };
 

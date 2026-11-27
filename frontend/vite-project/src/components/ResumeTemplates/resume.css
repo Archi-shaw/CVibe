@@ -1,0 +1,81 @@
+/* Resume templates. Units are physical (mm/pt) so on-screen preview and printed PDF match. */
+.cv {
+  --accent: #4f46e5;
+  --cv-ink: #1a1a1a;
+  --cv-muted: #4a4a4a;
+  --cv-rule: #d9d9d9;
+  --cv-pad-x: 16mm;
+  --cv-pad-y: 13mm;
+  box-sizing: border-box;
+  width: 210mm;
+  min-height: 297mm;
+  padding: var(--cv-pad-y) var(--cv-pad-x);
+  background: #fff;
+  color: var(--cv-ink);
+  font-family: "Helvetica Neue", Helvetica, Arial, sans-serif;
+  font-size: 10pt;
+  line-height: 1.38;
+  text-align: left;
+  -webkit-print-color-adjust: exact;
+  print-color-adjust: exact;
+}
+.cv.letter { width: 8.5in; min-height: 11in; }
+.cv.serif { font-family: Georgia, "Times New Roman", Times, serif; }
+.cv.compact { font-size: 9.4pt; line-height: 1.3; --cv-pad-y: 10mm; --cv-pad-x: 13mm; }
+.cv * { box-sizing: border-box; }
+.cv a { color: inherit; text-decoration: none; }
+.cv h1, .cv h2, .cv h3 { font-family: inherit; letter-spacing: normal; margin: 0; }
+.cv p { margin: 0; }
+.cv ul { margin: 0.6mm 0 0; padding-left: 4.2mm; list-style: disc; }
+.cv li { margin: 0.4mm 0; padding-left: 0.6mm; }
+.cv .cv-section { margin-top: 4.2mm; }
+.cv .cv-entry { margin-top: 2.4mm; break-inside: avoid; page-break-inside: avoid; }
+.cv .cv-entry:first-of-type { margin-top: 1.4mm; }
+.cv .cv-row { display: flex; justify-content: space-between; gap: 4mm; align-items: baseline; }
+.cv .cv-date { white-space: nowrap; color: var(--cv-muted); font-size: 0.92em; }
+.cv .cv-sub { color: var(--cv-muted); }
+.cv .cv-tags { color: var(--cv-muted); font-size: 0.95em; }
+.cv .cv-heading { break-after: avoid; page-break-after: avoid; }
+.cv .cv-skillrow { margin-top: 0.8mm; }
+.cv .cv-skillrow b { font-weight: 600; }
+
+/* Minimal Professional */
+.cv.t-minimal .cv-name { font-size: 22pt; font-weight: 700; line-height: 1.1; }
+.cv.t-minimal .cv-headline { font-size: 11pt; color: var(--cv-muted); margin-top: 1mm; }
+.cv.t-minimal .cv-contact { margin-top: 2mm; font-size: 9pt; color: var(--cv-muted); }
+.cv.t-minimal .cv-heading { font-size: 9.5pt; font-weight: 700; text-transform: uppercase; letter-spacing: 0.08em; color: var(--accent); border-bottom: 0.6pt solid var(--cv-rule); padding-bottom: 0.8mm; }
+.cv.t-minimal .cv-title { font-weight: 600; }
+
+/* Modern Technical */
+.cv.t-modern .cv-header { display: flex; gap: 5mm; align-items: center; border-left: 1.6mm solid var(--accent); padding-left: 4mm; }
+.cv.t-modern .cv-photo { width: 22mm; height: 22mm; border-radius: 50%; object-fit: cover; flex-shrink: 0; }
+.cv.t-modern .cv-name { font-size: 23pt; font-weight: 800; line-height: 1.05; color: var(--accent); }
+.cv.t-modern .cv-headline { font-size: 11pt; font-weight: 600; margin-top: 1mm; }
+.cv.t-modern .cv-contact { margin-top: 1.6mm; font-size: 8.8pt; color: var(--cv-muted); }
+.cv.t-modern .cv-heading { font-size: 10.5pt; font-weight: 800; color: var(--accent); display: flex; align-items: center; gap: 2.5mm; }
+.cv.t-modern .cv-heading::after { content: ""; flex: 1; height: 0.6pt; background: var(--cv-rule); }
+.cv.t-modern .cv-title { font-weight: 700; }
+.cv.t-modern .cv-sub { font-weight: 500; }
+.cv.t-modern .cv-tag { display: inline-block; border: 0.6pt solid var(--cv-rule); border-radius: 1mm; padding: 0 1.4mm; margin: 0.6mm 1mm 0 0; font-size: 8.6pt; color: var(--cv-ink); }
+
+/* Academic / Research */
+.cv.t-academic { font-family: Georgia, "Times New Roman", Times, serif; }
+.cv.t-academic .cv-header { text-align: center; }
+.cv.t-academic .cv-name { font-size: 20pt; font-weight: 400; letter-spacing: 0.04em; font-variant: small-caps; }
+.cv.t-academic .cv-headline { font-size: 10.5pt; font-style: italic; margin-top: 0.8mm; }
+.cv.t-academic .cv-contact { margin-top: 1.6mm; font-size: 9pt; }
+.cv.t-academic .cv-heading { font-size: 10.5pt; font-variant: small-caps; letter-spacing: 0.06em; font-weight: 700; border-bottom: 0.8pt solid var(--cv-ink); padding-bottom: 0.6mm; color: var(--cv-ink); }
+.cv.t-academic .cv-title { font-weight: 700; }
+.cv.t-academic .cv-sub { font-style: italic; }
+.cv.t-academic ol.cv-pubs { margin: 1mm 0 0; padding-left: 5mm; }
+.cv.t-academic ol.cv-pubs li { margin: 1mm 0; }
+
+@media print {
+  .cv { width: auto !important; min-height: 0 !important; padding-top: 0 !important; padding-bottom: 0 !important; }
+}
+
+/* Printing: the @page margin already provides the 13mm top and bottom space shown in the preview,
+   so the sheet's own padding would double it on the first page. */
+@media print {
+  .cv { min-height: 0; padding-top: 0; padding-bottom: 0; }
+}

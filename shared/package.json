@@ -1,0 +1,6 @@
+{
+  "name": "cvibe-shared",
+  "private": true,
+  "type": "module",
+  "description": "Deterministic resume/job analysis engines shared by the CVibe frontend and backend."
+}

@@ -1,0 +1,358 @@
+{
+  "description": "Labeled job-responsibility / resume-bullet pairs for calibrating CVibe's semantic thresholds. label 1 = the bullet demonstrates the responsibility; 0 = it does not. Many negatives share words with the responsibility on purpose, so keyword overlap alone cannot separate them.",
+  "version": 1,
+  "pairs": [
+    {
+      "responsibility": "Mentor junior engineers",
+      "evidence": "Coached three new hires through onboarding and their first production releases",
+      "label": 1
+    },
+    {
+      "responsibility": "Own the on-call rotation for core services",
+      "evidence": "Took weekly pager duty and led incident response for the payments platform",
+      "label": 1
+    },
+    {
+      "responsibility": "Design and maintain data pipelines",
+      "evidence": "Built Airflow DAGs that load clickstream data into Snowflake nightly",
+      "label": 1
+    },
+    {
+      "responsibility": "Improve web application performance",
+      "evidence": "Cut page load time from 4.1s to 1.3s by code-splitting and caching API responses",
+      "label": 1
+    },
+    {
+      "responsibility": "Collaborate with product managers to define requirements",
+      "evidence": "Worked with the PM to turn customer interviews into a prioritized feature spec",
+      "label": 1
+    },
+    {
+      "responsibility": "Write automated tests",
+      "evidence": "Raised unit test coverage from 40% to 85% with Jest and added Playwright smoke tests",
+      "label": 1
+    },
+    {
+      "responsibility": "Build responsive user interfaces",
+      "evidence": "Implemented mobile-first React screens that adapt from phones to desktop",
+      "label": 1
+    },
+    {
+      "responsibility": "Manage cloud infrastructure as code",
+      "evidence": "Provisioned AWS VPCs, ECS clusters and RDS instances with Terraform",
+      "label": 1
+    },
+    {
+      "responsibility": "Communicate technical decisions to stakeholders",
+      "evidence": "Presented the database migration plan and its risks to the leadership team",
+      "label": 1
+    },
+    {
+      "responsibility": "Analyze data to inform business decisions",
+      "evidence": "Ran cohort analyses in SQL that led marketing to reallocate ad spend",
+      "label": 1
+    },
+    {
+      "responsibility": "Ensure application security",
+      "evidence": "Fixed OWASP Top 10 findings and added CSRF protection and rate limiting to the API",
+      "label": 1
+    },
+    {
+      "responsibility": "Lead code reviews",
+      "evidence": "Reviewed 15+ pull requests a week and wrote the team's style guide",
+      "label": 1
+    },
+    {
+      "responsibility": "Train and deploy machine learning models",
+      "evidence": "Trained a gradient-boosted churn model and served it behind a FastAPI endpoint",
+      "label": 1
+    },
+    {
+      "responsibility": "Design RESTful APIs",
+      "evidence": "Designed versioned HTTP endpoints with OpenAPI specs for the partner integration",
+      "label": 1
+    },
+    {
+      "responsibility": "Set up continuous integration and delivery",
+      "evidence": "Created GitHub Actions workflows that test, build and deploy on every merge",
+      "label": 1
+    },
+    {
+      "responsibility": "Optimize database queries",
+      "evidence": "Added composite indexes and rewrote N+1 queries, cutting report time from minutes to seconds",
+      "label": 1
+    },
+    {
+      "responsibility": "Build dashboards for internal teams",
+      "evidence": "Created Tableau views that sales leaders use in weekly forecasting meetings",
+      "label": 1
+    },
+    {
+      "responsibility": "Conduct user research",
+      "evidence": "Interviewed 20 customers and ran usability sessions to find onboarding drop-off causes",
+      "label": 1
+    },
+    {
+      "responsibility": "Develop mobile applications",
+      "evidence": "Shipped an iOS and Android app in React Native used by delivery drivers",
+      "label": 1
+    },
+    {
+      "responsibility": "Improve system reliability",
+      "evidence": "Introduced retries, circuit breakers and alerting that reduced outages",
+      "label": 1
+    },
+    {
+      "responsibility": "Recruit and interview engineering candidates",
+      "evidence": "Ran technical interviews and helped hire four engineers",
+      "label": 1
+    },
+    {
+      "responsibility": "Write technical documentation",
+      "evidence": "Authored the API reference and onboarding guides for new developers",
+      "label": 1
+    },
+    {
+      "responsibility": "Migrate legacy systems to the cloud",
+      "evidence": "Moved an on-premise monolith to containers on Google Cloud",
+      "label": 1
+    },
+    {
+      "responsibility": "Build data visualizations",
+      "evidence": "Built interactive D3 charts showing regional sales trends",
+      "label": 1
+    },
+    {
+      "responsibility": "Work with LLMs to build generative AI features",
+      "evidence": "Built a retrieval-augmented chatbot over support articles using Claude",
+      "label": 1
+    },
+    {
+      "responsibility": "Manage project timelines and deliverables",
+      "evidence": "Planned sprints and tracked milestones so the launch shipped on schedule",
+      "label": 1
+    },
+    {
+      "responsibility": "Monitor production systems",
+      "evidence": "Set up Prometheus metrics and Grafana dashboards with paging alerts",
+      "label": 1
+    },
+    {
+      "responsibility": "Handle customer escalations",
+      "evidence": "Resolved escalated support tickets directly with enterprise customers",
+      "label": 1
+    },
+    {
+      "responsibility": "Design scalable distributed systems",
+      "evidence": "Split the order service into event-driven workers that process millions of messages a day",
+      "label": 1
+    },
+    {
+      "responsibility": "Ensure accessibility compliance",
+      "evidence": "Audited screens against WCAG and fixed keyboard navigation and contrast issues",
+      "label": 1
+    },
+    {
+      "responsibility": "Automate repetitive manual processes",
+      "evidence": "Scripted the monthly reconciliation that used to take finance two days",
+      "label": 1
+    },
+    {
+      "responsibility": "Run A/B experiments",
+      "evidence": "Designed split tests on the checkout page and analyzed conversion lift",
+      "label": 1
+    },
+    {
+      "responsibility": "Design and maintain data pipelines",
+      "evidence": "Maintained the CI pipeline that runs our unit tests",
+      "label": 0,
+      "note": "hard: shares 'pipeline'"
+    },
+    {
+      "responsibility": "Mentor junior engineers",
+      "evidence": "Configured Kubernetes autoscaling for the API cluster",
+      "label": 0,
+      "note": "unrelated"
+    },
+    {
+      "responsibility": "Own the on-call rotation for core services",
+      "evidence": "Designed the onboarding email sequence for new customers",
+      "label": 0,
+      "note": "unrelated"
+    },
+    {
+      "responsibility": "Improve web application performance",
+      "evidence": "Wrote quarterly performance reviews for my direct reports",
+      "label": 0,
+      "note": "hard: shares 'performance'"
+    },
+    {
+      "responsibility": "Write automated tests",
+      "evidence": "Wrote blog posts about our engineering culture",
+      "label": 0,
+      "note": "hard: shares 'wrote'"
+    },
+    {
+      "responsibility": "Build responsive user interfaces",
+      "evidence": "Responded to customer support tickets within one business day",
+      "label": 0,
+      "note": "hard: 'responsive'/'responded'"
+    },
+    {
+      "responsibility": "Manage cloud infrastructure as code",
+      "evidence": "Managed the office move to a new building",
+      "label": 0,
+      "note": "hard: shares 'managed'"
+    },
+    {
+      "responsibility": "Communicate technical decisions to stakeholders",
+      "evidence": "Built a Slack bot that posts deployment notifications",
+      "label": 0,
+      "note": "related domain, different task"
+    },
+    {
+      "responsibility": "Analyze data to inform business decisions",
+      "evidence": "Entered invoices into the accounting system",
+      "label": 0,
+      "note": "unrelated"
+    },
+    {
+      "responsibility": "Ensure application security",
+      "evidence": "Ensured the team lunch order arrived on time",
+      "label": 0,
+      "note": "hard: shares 'ensured'"
+    },
+    {
+      "responsibility": "Lead code reviews",
+      "evidence": "Led the company volleyball team to a league title",
+      "label": 0,
+      "note": "hard: shares 'led'"
+    },
+    {
+      "responsibility": "Train and deploy machine learning models",
+      "evidence": "Trained new hires on the expense reporting tool",
+      "label": 0,
+      "note": "hard: shares 'trained'"
+    },
+    {
+      "responsibility": "Design RESTful APIs",
+      "evidence": "Designed the company logo and brand colors",
+      "label": 0,
+      "note": "hard: shares 'designed'"
+    },
+    {
+      "responsibility": "Set up continuous integration and delivery",
+      "evidence": "Set up the conference room projector for client meetings",
+      "label": 0,
+      "note": "hard: shares 'set up'"
+    },
+    {
+      "responsibility": "Optimize database queries",
+      "evidence": "Optimized warehouse shelf layout to speed up picking",
+      "label": 0,
+      "note": "hard: shares 'optimized'"
+    },
+    {
+      "responsibility": "Build dashboards for internal teams",
+      "evidence": "Built furniture for the new office lounge",
+      "label": 0,
+      "note": "hard: shares 'built'"
+    },
+    {
+      "responsibility": "Conduct user research",
+      "evidence": "Researched tax regulations for the finance team",
+      "label": 0,
+      "note": "hard: shares 'research'"
+    },
+    {
+      "responsibility": "Develop mobile applications",
+      "evidence": "Developed relationships with key enterprise accounts",
+      "label": 0,
+      "note": "hard: shares 'developed'"
+    },
+    {
+      "responsibility": "Improve system reliability",
+      "evidence": "Improved the candidate experience in our hiring process",
+      "label": 0,
+      "note": "hard: shares 'improved'"
+    },
+    {
+      "responsibility": "Recruit and interview engineering candidates",
+      "evidence": "Recruited volunteers for a charity fundraising run",
+      "label": 0,
+      "note": "hard: shares 'recruited'"
+    },
+    {
+      "responsibility": "Write technical documentation",
+      "evidence": "Wrote marketing copy for the product launch",
+      "label": 0,
+      "note": "hard: shares 'wrote'"
+    },
+    {
+      "responsibility": "Migrate legacy systems to the cloud",
+      "evidence": "Migrated the team's chat from email threads to Slack channels",
+      "label": 0,
+      "note": "hard: shares 'migrated'"
+    },
+    {
+      "responsibility": "Build data visualizations",
+      "evidence": "Built a REST API for the billing service",
+      "label": 0,
+      "note": "related domain, different task"
+    },
+    {
+      "responsibility": "Work with LLMs to build generative AI features",
+      "evidence": "Built a rules-based spam filter with regular expressions",
+      "label": 0,
+      "note": "related domain, different task"
+    },
+    {
+      "responsibility": "Manage project timelines and deliverables",
+      "evidence": "Fixed a memory leak in the image processing service",
+      "label": 0,
+      "note": "unrelated"
+    },
+    {
+      "responsibility": "Monitor production systems",
+      "evidence": "Monitored exam halls as a teaching assistant",
+      "label": 0,
+      "note": "hard: shares 'monitored'"
+    },
+    {
+      "responsibility": "Handle customer escalations",
+      "evidence": "Handled the migration of the build system to Bazel",
+      "label": 0,
+      "note": "hard: shares 'handled'"
+    },
+    {
+      "responsibility": "Design scalable distributed systems",
+      "evidence": "Designed slide decks for investor presentations",
+      "label": 0,
+      "note": "hard: shares 'designed'"
+    },
+    {
+      "responsibility": "Ensure accessibility compliance",
+      "evidence": "Ensured GDPR compliance for marketing email consent",
+      "label": 0,
+      "note": "hard: compliance, but privacy not accessibility"
+    },
+    {
+      "responsibility": "Automate repetitive manual processes",
+      "evidence": "Manually tested the release candidate on five devices",
+      "label": 0,
+      "note": "hard: shares 'manual'"
+    },
+    {
+      "responsibility": "Run A/B experiments",
+      "evidence": "Ran a 10k race to raise money for charity",
+      "label": 0,
+      "note": "hard: shares 'ran'"
+    },
+    {
+      "responsibility": "Write automated tests",
+      "evidence": "Automated the weekly report emails with a cron job",
+      "label": 0,
+      "note": "hard: automation, but not tests"
+    }
+  ]
+}

@@ -1,0 +1,21 @@
+{
+  "name": "cvibe",
+  "private": true,
+  "description": "CVibe — AI-powered career intelligence platform (Express + MongoDB API, React + Vite frontend).",
+  "engines": {
+    "node": ">=22.12"
+  },
+  "scripts": {
+    "install:all": "npm --prefix backend install && npm --prefix frontend/vite-project install",
+    "dev:api": "npm --prefix backend run dev",
+    "dev:web": "npm --prefix frontend/vite-project start",
+    "test": "npm --prefix backend test",
+    "lint": "npm --prefix frontend/vite-project run lint",
+    "build": "npm --prefix frontend/vite-project run build",
+    "start": "npm --prefix backend start",
+    "test:e2e": "playwright test"
+  },
+  "devDependencies": {
+    "@playwright/test": "^1.65.1"
+  }
+}

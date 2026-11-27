@@ -1,107 +1,50 @@
-import React, { useContext, useState } from 'react'
-import { useNavigate } from 'react-router-dom';
-import Signup from './Signup';
-import Input from "../../components/Inputs/Input"
-import { validateEmail } from '../../components/utils/helper';
-import { UserContext } from '../../context/UserContex';
+import React, { useState } from 'react';
+import { Link, useLocation, useNavigate } from 'react-router-dom';
+import Input from '../../components/Inputs/Input';
+import { validateEmail, getErrorMessage, postAuthPath } from '../../components/utils/helper';
+import { useUser } from '../../context/userContext';
 import axiosInstance from '../../components/utils/axiosInstance';
 import { API_PATHS } from '../../components/utils/apiPaths';
+import { Spinner } from '../../components/ui';
+import AuthLayout from './AuthLayout';
 
-const Login = ({setcurrentPage}) => {
-  const [email,setemail] = useState("");
-  const [password,setpassword] = useState("");
-  const [error,seterror] = useState("");
-
+const Login = () => {
+  const [email, setEmail] = useState('');
+  const [password, setPassword] = useState('');
+  const [error, setError] = useState('');
+  const [busy, setBusy] = useState(false);
   const navigate = useNavigate();
-  const {updateuser} = useContext(UserContext)
+  const location = useLocation();
+  const { updateuser } = useUser();
 
-  //Handle Login Form submit
- const handleLogin = async(e) => {
-  e.preventDefault();
-  if(!validateEmail(email)){
-     seterror('PLease enter a valid email address');
-     return;
-  }
-  if(!password){
-      seterror('PLease enter valid password');
-      return;
-  }
-  seterror("");
-
-
-  //Login API call
-
-  try {
-    const response = await axiosInstance.post(API_PATHS.AUTH.LOGIN, {
-      email,
-      password,
-    });
-     const {token} = response.data;
-
-     if(token){
-      localStorage.setItem("token",token);
-      updateuser(response.data);
-      navigate("/dashboard");
-     }
-
-  } catch (error) {
-    if(error.response && error.response.data.message){
-        seterror(error.response.data.message);
-    }
-    else{
-        seterror("Something went wrong! try again");
-    }
-  }
- }
-
+  const handleLogin = async (e) => {
+    e.preventDefault();
+    if (!validateEmail(email)) { setError('Please enter a valid email address'); return; }
+    if (!password) { setError('Please enter your password'); return; }
+    setError(''); setBusy(true);
+    try {
+      const res = await axiosInstance.post(API_PATHS.AUTH.LOGIN, { email, password });
+      updateuser(res.data.data.user);
+      navigate(postAuthPath(res.data.data.user, location.state?.from), { replace: true });
+    } catch (err) {
+      setError(getErrorMessage(err, 'Something went wrong. Please try again.'));
+    } finally { setBusy(false); }
+  };
 
   return (
-    <div className='w-[90vw] md:w-[33vw] flex justify-center flex-col'>
-      <h2 className='text-xl font-semibold text-black'> Welcome back! </h2>
-      <p className='text-md text-slate-700 mt-[5px] mb-6'>
-        Enter your details to login
-      </p>
-          
-<form onSubmit={handleLogin} className="flex flex-col gap-4 w-[80%]">
-  <Input
-    value={email}
-    onChange={({ target }) => setemail(target.value)}
-    label="Email Address"
-    placeholder="john123@gmail.com"
-    type="text"
-  />
+    <AuthLayout title="Welcome back" subtitle="Sign in to continue to your workspace.">
+      <form onSubmit={handleLogin} className="space-y-4" noValidate>
+        <Input value={email} onChange={(e) => setEmail(e.target.value)} label="Email address" placeholder="you@example.com" type="email" autoComplete="email" />
+        <div>
+          <Input value={password} onChange={(e) => setPassword(e.target.value)} label="Password" placeholder="Your password" type="password" autoComplete="current-password" />
+          <div className="text-right mt-1.5"><Link to="/forgot-password" className="text-xs link">Forgot password?</Link></div>
+        </div>
+        {error && <p className="text-red-600 text-sm" role="alert">{error}</p>}
+        <button type="submit" className="btn-primary w-full py-2.5" disabled={busy}>{busy && <Spinner />} Sign in</button>
+        <p className="text-sm text-muted text-center">Don't have an account? <Link to="/signup" className="link font-medium">Create one</Link></p>
+      </form>
+    </AuthLayout>
+  );
+};
 
-  <Input
-    value={password}
-    onChange={({ target }) => setpassword(target.value)}
-    label="Password"
-    placeholder="Min 8 characters "
-    type="password"
-  />
-
-  {error && <p className="text-red-500 text-xs pb-2.5">{error}</p>}
-
-  <button
-    type="submit"
-    className="w-full bg-black text-white py-2 rounded-md hover:bg-purple-400 cursor-pointer transition"
-  >
-    LOGIN
-  </button>
-
-  <p className="text-[13px] text-slate-800 text-center">
-    Don’t have an account?{" "}
-    <button
-      type="button"
-      className="font-medium text-primary underline ml-1 cursor-pointer"
-      onClick={() => setcurrentPage("signup")}
-    >
-      Signup
-    </button>
-  </p>
-</form>
-
-    </div>
-  )
-}
-
-export default Login
+export default Login;

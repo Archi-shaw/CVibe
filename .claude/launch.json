@@ -1,0 +1,23 @@
+{
+  "version": "0.0.1",
+  "configurations": [
+    {
+      "name": "api-local",
+      "runtimeExecutable": "bash",
+      "runtimeArgs": ["-c", "cd backend && MONGODB_URL=mongodb://127.0.0.1:27199/cvibe_dev PORT=8000 APP_URL=http://localhost:5173 node server.js"],
+      "port": 8000
+    },
+    {
+      "name": "web",
+      "runtimeExecutable": "bash",
+      "runtimeArgs": ["-c", "cd frontend/vite-project && npx vite --port 5173 --strictPort"],
+      "port": 5173
+    },
+    {
+      "name": "prod-preview",
+      "runtimeExecutable": "bash",
+      "runtimeArgs": ["-c", "npm run build >/dev/null && SERVE_FRONTEND=true PORT=8095 MONGODB_URL=mongodb://127.0.0.1:27017/cvibe_preview JWT_SECRET=local-preview-secret-not-for-production-0123456789 APP_URL=http://localhost:8095 CORS_ORIGINS=http://localhost:8095 REMINDER_INTERVAL_MINUTES=0 node backend/server.js"],
+      "port": 8095
+    }
+  ]
+}

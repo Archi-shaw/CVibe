@@ -1,693 +1,316 @@
-import React, { useState, useRef, useEffect } from 'react'
-import { useNavigate, useParams } from 'react-router-dom';
-import { LuCircleAlert, LuArrowLeft, LuDownload, LuPalette, LuSave, LuTrash2 } from 'react-icons/lu';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useNavigate, useParams, Link } from 'react-router-dom';
 import toast from 'react-hot-toast';
-import DashboardLayout from '../../components/layouts/DashboardLayout'
+import { LuArrowLeft, LuDownload, LuSave, LuTrash2, LuCopy, LuHistory, LuGauge, LuTarget, LuCloud, LuCloudOff, LuCheck, LuPlus, LuRotateCcw, LuPrinter, LuEye } from 'react-icons/lu';
+import DashboardLayout from '../../components/layouts/DashboardLayout';
 import TitleInput from '../../components/Inputs/TitleInput';
-import { useReactToPrint } from 'react-to-print';
 import axiosInstance from '../../components/utils/axiosInstance';
 import { API_PATHS } from '../../components/utils/apiPaths';
-import StepProgress from '../../components/StepProgress';
-import ProfileInfoForm from './Forms/ProfileInfoForm';
-import ContactInfoForm from './Forms/ContactInfoForm';
-import WorkExperienceForm from './Forms/WorkExperienceForm';
-import SkillForm from './Forms/SkillForm';
-import CertificationForm from './Forms/CertificationForm';
-import ProjectForm from './Forms/ProjectForm';
-import EducationForm from './Forms/EducationForm';
-import AdditionalForm from './Forms/AdditionalForm';
+import { getErrorMessage, timeAgo } from '../../components/utils/helper';
 import RenderResume from '../../components/ResumeTemplates/RenderResume';
-import {  fixTailwindColors , captureElementsAsImage , dataURLtoFile} from '../../components/utils/helper'
+import usePrintResume from '../../components/ResumeTemplates/usePrintResume';
+import Tabs from '../../components/Tabs';
 import Modal from '../../components/Modal';
+import { PageLoader, ErrorState, Callout, ConfirmDialog, Field, Select, Spinner } from '../../components/ui';
+import ProfileInfoForm from './Forms/ProfileInfoForm';
+import SectionForm from './Forms/SectionForm';
 import ThemeSelector from './ThemeSelector';
+import WritingInsights from './WritingInsights';
+import BulletGenerator from '../../components/AI/BulletGenerator';
+import ExperienceFraming from '../../components/AI/ExperienceFraming';
+import SummaryGenerator from '../../components/AI/SummaryGenerator';
+import RewriteAssistant from '../../components/AI/RewriteAssistant';
+import { SECTION_TYPES, SECTION_TYPE_KEYS, makeSection, emptyEntry } from '@shared/resumeModel.js';
+import { useUser } from '../../context/userContext';
+import useFetch from '../../hooks/useFetch';
+
+const CONTENT_KEYS = ['title', 'templateId', 'style', 'personal', 'summary', 'sections', 'targetRole'];
+const contentOf = (r) => Object.fromEntries(CONTENT_KEYS.map((k) => [k, r[k]]));
+const draftKey = (id) => `cvibe:draft:${id}`;
+const readDraft = (id) => { try { return JSON.parse(localStorage.getItem(draftKey(id)) || 'null'); } catch { return null; } };
+const writeDraft = (id, data) => { try { localStorage.setItem(draftKey(id), JSON.stringify({ at: Date.now(), data })); } catch { /* quota/private mode */ } };
+const clearDraft = (id) => { try { localStorage.removeItem(draftKey(id)); } catch { /* ignore */ } };
+
+function SaveIndicator({ state, savedAt, onRetry }) {
+  if (state === 'saving') return <span className="flex items-center gap-1.5 text-xs text-muted"><Spinner /> Saving…</span>;
+  if (state === 'dirty') return <span className="flex items-center gap-1.5 text-xs text-muted"><LuCloud /> Unsaved changes</span>;
+  if (state === 'error') return <button type="button" onClick={onRetry} className="flex items-center gap-1.5 text-xs text-red-600"><LuCloudOff /> Save failed — retry</button>;
+  return <span className="flex items-center gap-1.5 text-xs text-muted" title={savedAt ? new Date(savedAt).toLocaleString() : ''}><LuCheck className="text-emerald-500" /> Saved{savedAt ? ` ${timeAgo(savedAt)}` : ''}</span>;
+}
 
 const ResumeEdit = () => {
   const { resumeId } = useParams();
   const navigate = useNavigate();
+  const { user } = useUser();
+  const printRef = useRef(null);
 
-  const resumeRef = useRef(null);
-  const resumeDownloadRef = useRef(null);
+  const [resume, setResume] = useState(null);
+  const [loadError, setLoadError] = useState('');
+  const [tab, setTab] = useState('Content');
+  const [saveState, setSaveState] = useState('saved');
+  const [savedAt, setSavedAt] = useState(null);
+  const [recovered, setRecovered] = useState(null);
+  const [confirmDelete, setConfirmDelete] = useState(false);
+  const [versionOpen, setVersionOpen] = useState(false);
+  const [versionForm, setVersionForm] = useState({ name: '', note: '' });
+  const [bulletCtx, setBulletCtx] = useState(null);
+  const [frameCtx, setFrameCtx] = useState(null);
+  const [summaryAI, setSummaryAI] = useState(null);
+  const [bulletMode, setBulletMode] = useState('Rewrite');
+  const [pdfBusy, setPdfBusy] = useState(false);
+  const [pdfPreview, setPdfPreview] = useState(false);
+  const caps = useFetch(API_PATHS.CAPABILITIES);
+  const serverPdf = Boolean(caps.data?.pdf?.server);
+  const [addType, setAddType] = useState('achievements');
+  const [mobileView, setMobileView] = useState('edit');
 
-  const [baseWidth, setBaseWidth] = useState(800);
-  const [openThemeSelector, setOpenThemeSelector] = useState(false);
-  const [openPreviewModel, setOpenPreviewModel] = useState(false);
-  const [currentPage, setCurrentPage] = useState("profileinfo");
-  const [progress, setProgress] = useState(30);
-  const [resumeData, setResumeData] = useState({
-    title: "UI UX Designer Resume",
-    thumbnailLinks: "",
-    template: {
-      theme: "",
-      colorPaletes: "",
-    },
-    profileinfo: {
-      profileImg: null,
-      profilePreviewUrl: "",
-      name: "",
-      designation: "",
-      summary: "",
-    },
-    contactinfo: {
-      email: "",
-      phone: "",
-      location: "",
-      linkedin: "",
-      github: "",
-      website: "",
-    },
-    workexperience: [
-      {
-        company: "",
-        role: "",
-        startDate: "",
-        endDate: "",
-        description: "",
-      }
-    ],
-    education: [
-      {
-        degree: "",
-        instituition: "",
-        startDate: "",
-        endDate: "",
-      }
-    ],
-    skills: [
-      {
-        name: "",
-        progress: 0,
-      },
-    ],
-    projects: [
-      {
-        title: "",
-        description: "",
-        github: "",
-        livedemo: "",
-      },
-    ],
-    certifications: [
-      {
-        title: "",
-        issuer: "",
-        year: 0,
-      },
-    ],
-    languages: [
-      {
-        name: "",
-        progress: 0,
-      },
-    ],
-  });
+  const lastSaved = useRef('');
+  const saving = useRef(false);
+  const latest = useRef(null);
+  latest.current = resume;
 
-  const [errormsg, setErrormsg] = useState("");
-  const [isLoading, setIsLoading] = useState(false);
-    console.log("Resume ID:", resumeId);
-
-
-  // Fixed useReactToPrint configuration - Initialize only when needed
-  const handleDownloadResume = useReactToPrint({
-    contentRef: resumeDownloadRef, // Use contentRef instead of content
-    documentTitle: `${resumeData.title || 'resume'}`,
-    onBeforeGetContent: () => {
-      return new Promise((resolve) => {
-        // Ensure component is fully rendered
-        setTimeout(resolve, 1000);
-      });
-    },
-    onAfterPrint: () => {
-      console.log('Resume downloaded successfully');
-      toast.success('Resume downloaded successfully');
-    },
-    onPrintError: (errorLocation, error) => {
-      console.error('Print error:', errorLocation, error);
-      toast.error('Failed to download resume. Please try again.');
-    }
-  });
-
-  // Alternative download function with better error handling
-  const handleDownloadWithValidation = () => {
-    if (!resumeDownloadRef.current) {
-      toast.error('Resume content not ready. Please wait a moment and try again.');
-      return;
-    }
-
+  // Load from server; offer recovery of a newer unsaved local draft.
+  const load = useCallback(async () => {
+    setLoadError('');
     try {
-      handleDownloadResume();
-    } catch (error) {
-      console.error('Download error:', error);
-      toast.error('Failed to download resume. Please try again.');
-    }
-  };
-
-  // ValidateAndNext
-  const validateAndNext = (e) => { 
-    const error = [];
-    switch (currentPage) {
-      case "profileinfo": 
-      const {name, designation, summary} = resumeData?.profileinfo;
-      if(!name.trim()) error.push("Full Name is required");
-      if(!designation.trim()) error.push(" Desgination is required");
-      if(!summary.trim()) error.push("Description is required");
-      break;
-      case "contactinfo":
-      const { email , phone , linkedin} = resumeData?.contactinfo;
-      if(!email.trim() || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)){
-        error.push("Valid Email is required");
-      }
-      if(!phone.trim()){
-        error.push("Phone Number is required");
-      }
-      if(!linkedin){
-        error.push("LinkedIn is required");
-      }
-      break;
-      case "workexperience": 
-      resumeData?.workexperience.forEach(({company,role,startDate, endDate}, index) => {
-       if(!company.trim() ){
-        error.push("Company is required");
-      }
-      if(!role.trim()){
-        error.push("Role is required");
-      }
-      if(!startDate || !endDate){
-        error.push("StartDate or EndDate is required");
-      }
-      })
-      break;
-      case "education":
-      resumeData?.education.forEach(({degree,instituition,startDate, endDate}, index) => {
-      if(!degree.trim() ){
-        error.push("Degree is required");
-      }
-      if(!instituition.trim()){
-        error.push("Institution name is required");
-      }
-      if(!startDate || !endDate){
-        error.push("StartDate or EndDate is required");
-      }
-      })
-      break;
-      case "skills":
-      resumeData?.skills.forEach(({name}, index) => {
-      if(!name.trim() ){
-        error.push("Skill name is required");
-      }})
-      break;
-      case "projects":
-      resumeData?.projects.forEach(({title, description, github, livedemo}, index) => {
-      if(!title.trim() ){
-        error.push("Project name  is required");
-      }
-      if(!description.trim()){
-        error.push("Project description  is required");
-      }
-       if(!github.trim() || !livedemo.trim()){
-        error.push("Github or Live demo link is required is required");
-      }
-    })
-      break;
-    case  "additionalForm":
-      if(resumeData.languages.length === 0 && !resumeData.languages[0].name.trim() ){
-        error.push("Minimum one language is required");
-      }
-      if(resumeData.interest.length === 0 && !resumeData.interest[0]?.trim() ){
-        error.push("Interest is required");
-      }
-      break;
-      default:
-      break;
-    }
-    if(error.length > 0){
-      setErrormsg(error.join(","));
-      return ;
-    }
-    setErrormsg("");
-    goToNextStep();
-  };
-
-  // Function to navigate to next step
-  const goToNextStep = (e) => { 
-    const pages = [
-      "profileinfo",
-      "contactinfo",
-      "workexperience",
-      "education",
-      "skills",
-      "projects",
-      "certifications",
-      "additionalForm",
-    ]
-
-    if(currentPage === "additionalForm" ) setOpenPreviewModel(true);
-    const currentIndex = pages.indexOf(currentPage);
-    if(currentIndex !== -1 && currentIndex < pages.length-1){
-      const nextIndex = currentIndex + 1;
-      setCurrentPage(pages[nextIndex]);
-
-    // Set Progess as percentge
-    const percent = Math.round((nextIndex / (pages.length-1)) * 100);
-    setProgress(percent);
-    window.scrollTo({ top:0 , behavior: "smooth"});
-    }
-  };
-
-  // Function to navigate to previous page
-  const goBack = (e) => { 
-     const pages = [
-      "profileinfo",
-      "contactinfo",
-      "workexperience",
-      "education",
-      "skills",
-      "projects",
-      "certifications",
-      "additionalForm",
-    ]
-
-    if(currentPage === "profileinfo" ) navigate("/dashboard");
-    const currentIndex = pages.indexOf(currentPage);
-    if(currentIndex > 0){
-    const prevIndex = currentIndex - 1;
-    setCurrentPage(pages[prevIndex]);
-
-    const percent = Math.round((prevIndex / (pages.length-1)) * 100);
-    setProgress(percent);
-    window.scrollTo({ top:0 , behavior: "smooth"});
-    }
-  };
-
-  const renderForm = () => { 
-      switch (currentPage){
-        case "profileinfo":
-            return (
-                <ProfileInfoForm 
-                 profileData={resumeData?.profileinfo}
-                 updateSection={(key,value) => {
-                    updateSection("profileinfo",key,value);
-                 }}
-                 onNext={validateAndNext}
-                />
-            );
-            case "contactinfo": 
-            return (
-              <ContactInfoForm 
-                contactinfo={resumeData?.contactinfo}
-                 updateSection={(key,value) => {
-                    updateSection("contactinfo",key,value);
-                 }}
-              />
-            );
-            case "workexperience": 
-            return (
-              <WorkExperienceForm
-                workexperience={resumeData?.workexperience}
-                 updateArrayItem={(index,key,value) => {
-                    updateArrayItem("workexperience",index,key,value);
-                 }}
-                 addnewItem={(newItem) => addnewItem("workexperience",newItem)}
-                 removeItem={(index) => {
-                  removeItem("workexperience",index)
-                 }}
-              />
-            );
-            case "education": 
-            return (
-              <EducationForm
-               education={resumeData?.education}
-                 updateArrayItem={(index,key,value) => {
-                    updateArrayItem("education",index,key,value);
-                 }}
-                 addnewItem={(newItem) => addnewItem("education",newItem)}
-                 removeItem={(index) => {
-                  removeItem("education",index)
-                 }}
-              />
-            );
-            case "skills": 
-            return (
-              <SkillForm
-                skills={resumeData?.skills}
-                  updateArrayItem={(index,key,value) => {
-                    updateArrayItem("skills",index,key,value);
-                 }}
-                 addnewItem={(newItem) => addnewItem("skills",newItem)}
-                 removeItem={(index) => {
-                  removeItem("skills",index)
-                 }}
-              />
-            );
-            case "projects": 
-            return (
-              <ProjectForm
-                  projects={resumeData?.projects}
-              updateArrayItem={(index,key,value) => {
-                    updateArrayItem("projects",index,key,value);
-                 }}
-                 addnewItem={(newItem) => addnewItem("projects",newItem)}
-                 removeItem={(index) => {
-                  removeItem("projects",index)
-                 }}
-              />
-            );
-            case "certifications": 
-            return (
-              <CertificationForm
-                certifications={resumeData?.certifications}
-                 updateArrayItem={(index,key,value) => {
-                    updateArrayItem("certifications",index,key,value);
-                 }}
-                 addnewItem={(newItem) => addnewItem("certifications",newItem)}
-                 removeItem={(index) => {
-                  removeItem("certifications",index)
-                 }}
-                 />
-            );
-            case "additionalForm":
-              return ( 
-                <AdditionalForm 
-                languages={resumeData?.languages}
-                interest={resumeData?.interest}
-                 updateArrayItem={(section, index,key,value) => {
-                    updateArrayItem(section,index,key,value);
-                 }}
-                 addnewItem={(section,newItem) => addnewItem(section,newItem)}
-                 removeItem={(section, index) => {
-                  removeItem(section,index)
-                 }}
-                   />
-              );
-            default:
-              return null;
-      }
-  };
-
-  // Update simple nested object (like profileinfo, contactinfo, etc.)
-  const updateSection = (section, key, value) => { 
-    setResumeData(prevState => ({
-      ...prevState,
-      [section]: {
-        ...prevState[section],
-        [key]: value
-      }
-    }));
-  };
-
-  // Update array item like (workexperience[1], skills[0])
-  const updateArrayItem = (section, index, key, value) => { 
-    setResumeData(prevState => ({
-      ...prevState,
-      [section]: prevState[section].map((item, i) => 
-        i === index ? { ...item, [key]: value } : item
-      )
-    }));
-  };
-
-  // Add items to the list
-  const addnewItem = (section, newItem) => { 
-    setResumeData(prevState => ({
-      ...prevState,
-      [section]: [...prevState[section], newItem]
-    }));
-  };
-
-  // Remove item from the list
-  const removeItem = (section, index) => { 
-    setResumeData(prevState => ({
-      ...prevState,
-      [section]: prevState[section].filter((_, i) => i !== index)
-    }));
-  };
-
-  //Fetch resume info by id
-  const fetchResumeDetailsById = async () => {
-    try {
-      const response = await axiosInstance.get(API_PATHS.RESUME.GET_BY_ID(resumeId));
-      if (response.data && response.data.profileinfo) {
-        const resumeInfo = response.data;
-        setResumeData((prevState) => ({
-          ...prevState,
-          title: resumeInfo?.title || "Untitled",
-          template: resumeInfo?.template || prevState?.template,
-          profileinfo: resumeInfo?.profileinfo || prevState?.profileinfo,
-          contactinfo: resumeInfo?.contactinfo || prevState?.contactinfo,
-          workexperience: resumeInfo?.workexperience || prevState?.workexperience,
-          education: resumeInfo?.education || prevState?.education,
-          skills: resumeInfo?.skills || prevState?.skills,
-          projects: resumeInfo?.projects || prevState?.projects,
-          certifications: resumeInfo?.certifications || prevState?.certifications,
-          languages: resumeInfo?.languages || prevState?.languages,
-          interest: resumeInfo?.interest || prevState?.interest,
-        }))
-      }
-    } catch (error) {
-      console.log("Error fetching resumes ", error);
-    }
-  };
-
-  // upload resume thumbnail and profile image
-  const uploadResumeImage = async () => { 
-     try {
-        setIsLoading(true);
-        fixTailwindColors(resumeRef.current);
-        const imageDataUrl = await captureElementsAsImage(resumeRef.current);
-
-        const thumbnailFile =dataURLtoFile(
-          imageDataUrl,
-        `resume-${resumeId}.png`
-        );
-
-        const profileImageFile = resumeData?.profileinfo?.profileImg || null;
-        const formData = new FormData();
-
-        if(profileImageFile) formData.append("profileImage", profileImageFile);
-        if(thumbnailFile) formData.append("thumbnail", thumbnailFile);
-
-        const uploadResponse = await axiosInstance.post(
-          API_PATHS.RESUME.UPLOAD_IMAGES(resumeId),
-          formData, {
-            headers : {"Content-Type" : "multipart/form-data"}
-          }
-        ) 
-        
-         const { thumbnailLinks , profilePreviewUrl} = uploadResponse.data ;
-         console.log("RESUME_DATA__", resumeData);
-
-         // Call the second API to update other data
-        await updateResumeDetails(thumbnailLinks, profilePreviewUrl);
-
-        toast.success("Resume Upload sucessfully");
-        navigate('/dashboard');
-     } catch (error) {
-        console.log("Error uploading Image", error);
-        toast.error("Failed to upload images");
-     }
-     finally{
-          setIsLoading(false);
-     }
-  };
-
- const updateResumeDetails = async (thumbnailLinks, profilePreviewUrl) => {
-  try {
-    setIsLoading(true);
-
-    const response = await axiosInstance.put(
-      API_PATHS.RESUME.UPDATE(resumeId),
-      {
-        ...resumeData,
-        thumbnailLinks: thumbnailLinks || "",
-        profileinfo: {
-          ...resumeData.profileinfo,
-            profilePreviewUrl: profilePreviewUrl || "",
-        },
-      }
-    );
-  } catch (err) {
-    console.error("Error capturing image:", err);
-  } finally {
-    setIsLoading(false);
-  }
-};
-
-// Delete Resume
-const handleDeleteResume = async () => {
-    try {
-        setIsLoading(true);
-        const response = await axiosInstance.delete(API_PATHS.RESUME.DELETE(resumeId));
-        toast.success('Resume Deleted Successfully')
-        navigate('/dashboard')
+      const res = await axiosInstance.get(API_PATHS.RESUME.GET_BY_ID(resumeId));
+      const data = res.data.data;
+      lastSaved.current = JSON.stringify(contentOf(data));
+      setSavedAt(data.updatedAt);
+      setResume(data);
+      const draft = readDraft(resumeId);
+      if (draft && draft.at > new Date(data.updatedAt).getTime() && JSON.stringify(draft.data) !== lastSaved.current) setRecovered(draft);
+      else clearDraft(resumeId);
     } catch (err) {
-        console.error("Error capturing image:", err);
-    } finally {
-        setIsLoading(false);
+      setLoadError(getErrorMessage(err, 'Could not load this resume.'));
     }
-};
+  }, [resumeId]);
+  useEffect(() => { load(); }, [load]);
 
-  // Function to update basewidth based on resume container width
-  const updateBaseWidth = () => { 
-    const container = resumeRef.current;
-    if (container) {
-      setBaseWidth(container.offsetWidth);
+  const save = useCallback(async () => {
+    const current = latest.current;
+    if (!current || saving.current) return;
+    const payload = contentOf(current);
+    const json = JSON.stringify(payload);
+    if (json === lastSaved.current) { setSaveState('saved'); return; }
+    saving.current = true;
+    setSaveState('saving');
+    try {
+      const res = await axiosInstance.put(API_PATHS.RESUME.UPDATE(resumeId), payload);
+      lastSaved.current = json;
+      setSavedAt(res.data.data.updatedAt);
+      const stillSame = JSON.stringify(contentOf(latest.current)) === json;
+      if (stillSame) clearDraft(resumeId);
+      setSaveState(stillSame ? 'saved' : 'dirty');
+    } catch (err) {
+      setSaveState('error');
+      if (err.response?.status === 400) toast.error(getErrorMessage(err));
+    } finally {
+      saving.current = false;
     }
-  };
+  }, [resumeId]);
+
+  // Debounced autosave + local backup on every change.
+  useEffect(() => {
+    if (!resume) return undefined;
+    const json = JSON.stringify(contentOf(resume));
+    if (json === lastSaved.current) return undefined;
+    setSaveState((s) => (s === 'saving' ? s : 'dirty'));
+    writeDraft(resumeId, contentOf(resume));
+    const t = setTimeout(save, 1200);
+    return () => clearTimeout(t);
+  }, [resume, resumeId, save]);
+
+  // Retry failed saves periodically.
+  useEffect(() => {
+    if (saveState !== 'error') return undefined;
+    const t = setTimeout(save, 6000);
+    return () => clearTimeout(t);
+  }, [saveState, save]);
 
   useEffect(() => {
-    updateBaseWidth();
-    window.addEventListener("resize", updateBaseWidth);
+    const onBeforeUnload = (e) => { if (saveState !== 'saved') { e.preventDefault(); e.returnValue = ''; } };
+    const onKey = (e) => { if ((e.metaKey || e.ctrlKey) && e.key === 's') { e.preventDefault(); save(); } };
+    window.addEventListener('beforeunload', onBeforeUnload);
+    window.addEventListener('keydown', onKey);
+    return () => { window.removeEventListener('beforeunload', onBeforeUnload); window.removeEventListener('keydown', onKey); };
+  }, [saveState, save]);
 
-    if (resumeId) {
-      fetchResumeDetailsById();
-    }
-
-    return () => {
-      window.removeEventListener("resize", updateBaseWidth);
-    };
+  const patch = useCallback((p) => setResume((r) => ({ ...r, ...p })), []);
+  const onPersonal = useCallback((k, v) => setResume((r) => ({ ...r, personal: { ...r.personal, [k]: v } })), []);
+  const onSummary = useCallback((v) => setResume((r) => ({ ...r, summary: v })), []);
+  const onTargetRole = useCallback((v) => setResume((r) => ({ ...r, targetRole: v })), []);
+  const onSectionChange = useCallback((id, next) => setResume((r) => ({ ...r, sections: r.sections.map((s) => (s.id === id ? next : s)) })), []);
+  const onSectionMove = useCallback((id, d) => setResume((r) => {
+    const i = r.sections.findIndex((s) => s.id === id);
+    const j = i + d;
+    if (i < 0 || j < 0 || j >= r.sections.length) return r;
+    const n = [...r.sections]; [n[i], n[j]] = [n[j], n[i]];
+    return { ...r, sections: n };
+  }), []);
+  const onSectionRemove = useCallback((id) => {
+    // Confirm outside the state updater (updaters must stay pure; StrictMode runs them twice).
+    const s = latest.current?.sections.find((x) => x.id === id);
+    if (s?.items?.length && !window.confirm(`Delete “${s.title}” and its ${s.items.length} entries?`)) return;
+    setResume((r) => ({ ...r, sections: r.sections.filter((x) => x.id !== id) }));
   }, []);
+  const onImproveBullet = useCallback((sectionId, entryId, bulletIndex, text, entry) => { setBulletMode(String(text || '').trim().length >= 3 ? 'Rewrite' : 'Generate from facts'); setBulletCtx({ sectionId, entryId, bulletIndex, text, section: latest.current?.sections.find((x) => x.id === sectionId)?.title, initial: { description: text, jobTitle: entry.title, company: entry.subtitle, technologies: (entry.tags || []).join(', '), current: entry.current } }); }, []);
+  const onFrame = useCallback((sectionId, entry) => setFrameCtx({ sectionId, entryId: entry.id, initial: { kind: entry.kind === 'self-study' ? 'self-study' : entry.kind, startDate: entry.startDate, endDate: entry.endDate, description: [entry.title, entry.subtitle, ...(entry.bullets || [])].filter(Boolean).join('. ') } }), []);
+
+  const updateEntry = (sectionId, entryId, fn) => setResume((r) => ({ ...r, sections: r.sections.map((s) => (s.id !== sectionId ? s : { ...s, items: s.items.map((e) => (e.id === entryId ? fn(e) : e)) })) }));
+
+  const addSection = () => {
+    const def = SECTION_TYPES[addType];
+    const s = makeSection(addType, { items: [emptyEntry({ bullets: def.fields.includes('bullets') ? [''] : [] })] });
+    setResume((r) => ({ ...r, sections: [...r.sections, s] }));
+    toast.success(`${def.label} added`);
+  };
+
+  const print = usePrintResume(printRef, { title: resume?.title, pageSize: resume?.style?.pageSize });
+  const exportPdf = async () => { await save(); print(); };
+  // Server-generated PDF (same templates, printed by headless Chrome). Falls back to printing.
+  const downloadPdf = async () => {
+    setPdfBusy(true);
+    try {
+      await save();
+      const res = await axiosInstance.get(API_PATHS.RESUME.PDF(resumeId), { responseType: 'blob' });
+      const name = /filename="([^"]+)"/.exec(res.headers['content-disposition'] || '')?.[1] || 'resume.pdf';
+      const url = URL.createObjectURL(res.data);
+      const a = Object.assign(document.createElement('a'), { href: url, download: name });
+      document.body.appendChild(a); a.click(); a.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 10_000);
+      toast.success(`Downloaded ${name}`);
+    } catch (err) {
+      let msg = getErrorMessage(err);
+      if (err.response?.data instanceof Blob) { try { msg = JSON.parse(await err.response.data.text()).error?.message || msg; } catch { /* keep the generic message */ } }
+      toast.error(`${msg} You can still use Print / Save as PDF.`, { duration: 7000 });
+    } finally { setPdfBusy(false); }
+  };
+
+  const duplicate = async () => {
+    try { const res = await axiosInstance.post(API_PATHS.RESUME.DUPLICATE(resumeId)); toast.success('Duplicated'); navigate(`/resume/${res.data.data.id}`); } catch (err) { toast.error(getErrorMessage(err)); }
+  };
+  const remove = async () => {
+    try { await axiosInstance.delete(API_PATHS.RESUME.DELETE(resumeId)); clearDraft(resumeId); setSaveState('saved'); toast.success('Resume deleted'); navigate('/resumes'); } catch (err) { toast.error(getErrorMessage(err)); }
+  };
+  const saveVersion = async () => {
+    try {
+      await save();
+      await axiosInstance.post(API_PATHS.RESUME.VERSIONS(resumeId), versionForm);
+      toast.success(`Version “${versionForm.name}” saved`);
+      setVersionOpen(false); setVersionForm({ name: '', note: '' });
+    } catch (err) { toast.error(getErrorMessage(err)); }
+  };
+
+  const previewData = useMemo(() => (resume ? { ...resume, personal: { ...resume.personal, photoUrl: resume.personal?.photoUrl || user?.avatarUrl || '' } } : null), [resume, user]);
+
+  if (loadError) return <DashboardLayout><ErrorState message={loadError} onRetry={load} /></DashboardLayout>;
+  if (!resume) return <DashboardLayout><PageLoader label="Loading resume…" /></DashboardLayout>;
 
   return (
-    <DashboardLayout>
-      <div className='w-full max-w-7xl mx-16 px-4'>
-        <div className='flex items-center justify-between gap-5 bg-white rounded-lg border border-purple-100 py-3 px-4 mb-6'>
-          <TitleInput
-            title={resumeData.title}
-            setTitle={(value) =>
-              setResumeData((prevState) => ({
-                ...prevState,
-                title: value,
-              }))
-            }
-          />
-          
-          {/* Action Buttons - Top Right */}
-          <div className='flex items-center gap-3'>
-            <button
-              className='flex items-center gap-2 px-3 py-2  cursor-pointer text-sm bg-purple-50 text-purple-700 rounded-lg border border-purple-200 hover:bg-purple-100 transition-colors'
-              onClick={() => setOpenThemeSelector(true)}
-            >
-              <LuPalette className='text-[16px]' />
-              <span className='hidden md:block'>Change Theme</span>
-            </button>
-            <button
-              className='flex items-center gap-2 px-3 py-2 text-sm cursor-pointer bg-red-50 text-red-700 rounded-lg border border-red-200 hover:bg-red-100 transition-colors'
-              onClick={handleDeleteResume}
-            >
-              <LuTrash2 className='text-[16px]' />
-              <span className='hidden md:block'>Delete</span>
-            </button>
-            <button
-              className='flex items-center gap-2 px-3 py-2 text-sm cursor-pointer bg-blue-50 text-blue-700 rounded-lg border border-blue-200 hover:bg-blue-100 transition-colors'
-              onClick={() => setOpenPreviewModel(true)}
-            >
-              <LuDownload className='text-[16px]' />
-              <span className='hidden md:block'>Preview & Download</span>
-            </button>
-          </div>
+    <DashboardLayout wide actions={
+      <div className="flex items-center gap-2 min-w-0">
+        <Link to="/resumes" className="btn-ghost p-1.5" aria-label="Back to resumes"><LuArrowLeft /></Link>
+        <TitleInput title={resume.title} setTitle={(v) => patch({ title: v })} />
+        <div className="hidden sm:block"><SaveIndicator state={saveState} savedAt={savedAt} onRetry={save} /></div>
+      </div>
+    }>
+      {recovered && (
+        <div className="mb-4">
+          <Callout tone="warn" title="Unsaved changes found">
+            We found edits from {timeAgo(recovered.at)} that didn't reach the server (for example, you went offline).
+            <div className="flex gap-2 mt-2">
+              <button type="button" className="btn-primary btn-sm" onClick={() => { setResume((r) => ({ ...r, ...recovered.data })); setRecovered(null); }}><LuRotateCcw /> Restore them</button>
+              <button type="button" className="btn-secondary btn-sm" onClick={() => { clearDraft(resumeId); setRecovered(null); }}>Discard</button>
+            </div>
+          </Callout>
         </div>
+      )}
 
-         <div className='grid md:grid-cols-2 grid-cols-1 gap-6'> 
-          <div className='bg-white rounded-lg border border-purple-100 overflow-hidden flex flex-col'>
-            <StepProgress progress={progress} />
-            
-              {renderForm()}
-              
-              {errormsg && (
-                <div className='mx-6 mb-4'>
-                  <div className='flex items-center gap-2 text-[11px] font-medium text-amber-600 bg-amber-100 px-3 py-2 rounded-lg'>
-                    <LuCircleAlert className='text-md' /> 
-                    {errormsg}
-                  </div>
-                </div>
-              )}
+      <div className="flex flex-wrap items-center justify-between gap-2 mb-4">
+        <div className="sm:hidden"><SaveIndicator state={saveState} savedAt={savedAt} onRetry={save} /></div>
+        <div className="flex flex-wrap gap-2 ml-auto">
+          <button type="button" className="btn-secondary" onClick={() => setVersionOpen(true)}><LuSave /> Save version</button>
+          <Link to={`/resume/${resumeId}/versions`} className="btn-secondary"><LuHistory /> <span className="hidden md:inline">Versions</span></Link>
+          <Link to={`/analyzer?resume=${resumeId}`} className="btn-secondary"><LuGauge /> <span className="hidden md:inline">Analyze</span></Link>
+          <Link to={`/jobs?resume=${resumeId}`} className="btn-secondary"><LuTarget /> <span className="hidden md:inline">Match to job</span></Link>
+          <button type="button" className="btn-ghost" onClick={duplicate} title="Duplicate"><LuCopy /></button>
+          <button type="button" className="btn-ghost hover:text-red-600" onClick={() => setConfirmDelete(true)} title="Delete"><LuTrash2 /></button>
+          {serverPdf && <button type="button" className="btn-secondary" onClick={async () => { await save(); setPdfPreview(true); }} title="Preview the PDF"><LuEye /> <span className="hidden md:inline">Preview PDF</span></button>}
+          {serverPdf && <button type="button" className="btn-primary" onClick={downloadPdf} disabled={pdfBusy}>{pdfBusy ? <Spinner /> : <LuDownload />} Download PDF</button>}
+          <button type="button" className={serverPdf ? 'btn-secondary' : 'btn-primary'} onClick={exportPdf} title="Use your browser's print dialog (Save as PDF)">{serverPdf ? <LuPrinter /> : <LuDownload />} {serverPdf ? <span className="hidden md:inline">Print / Save as PDF</span> : 'Export PDF'}</button>
+        </div>
+      </div>
 
-            <div className= 'px-6 py-4'>
-              <div className='flex items-center justify-between gap-3'>
-                <button
-                  className='flex items-center gap-2 px-4 cursor-pointer py-2 text-sm bg-white border border-gray-200 text-gray-700 rounded-lg hover:bg-gray-50 transition-colors disabled:opacity-50'
-                  onClick={goBack}
-                  disabled={isLoading}
-                >
-                  <LuArrowLeft className='text-[16px]' />
-                  Back
-                </button>
-                
-                <div className='flex items-center gap-3'>
-                  <button
-                    className='flex items-center gap-2 px-4 py-2  cursor-pointer text-sm bg-white border border-gray-200 text-gray-700 rounded-lg hover:bg-gray-50 transition-colors disabled:opacity-50'
-                    onClick={uploadResumeImage}
-                    disabled={isLoading}
-                  >
-                    <LuSave className='text-[16px]' />
-                    {isLoading ? "Updating..." : "Save & Exit"}
-                  </button>
-                  
-                  <button
-                    className='flex items-center gap-2 px-4 py-2 text-sm cursor-pointer bg-purple-600 text-white rounded-lg hover:bg-purple-700 transition-colors disabled:opacity-50'
-                    onClick={validateAndNext}
-                    disabled={isLoading}
-                  >
-                    {currentPage === "additionalForm" ? "Preview & Download" : "Next"}
-                    {currentPage !== "additionalForm" && (
-                      <LuArrowLeft className='text-[16px] rotate-180' />
-                    )}
-                  </button>
-                </div>
+      <div className="lg:hidden mb-3"><Tabs tabs={[{ label: 'Edit' }, { label: 'Preview' }]} activeTab={mobileView === 'edit' ? 'Edit' : 'Preview'} setActiveTab={(l) => setMobileView(l === 'Edit' ? 'edit' : 'preview')} /></div>
+
+      <div className="grid lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)] gap-6 items-start">
+        <div className={`${mobileView === 'edit' ? '' : 'hidden'} lg:block min-w-0`}>
+          <Tabs tabs={[{ label: 'Content' }, { label: 'Design' }, { label: 'Insights' }]} activeTab={tab} setActiveTab={setTab} className="mb-4" />
+          {tab === 'Content' && (
+            <div className="space-y-4">
+              <div className="card p-4">
+                <h3 className="text-sm font-semibold mb-3">Personal details &amp; summary</h3>
+                <ProfileInfoForm personal={resume.personal || {}} summary={resume.summary} targetRole={resume.targetRole} onPersonal={onPersonal} onSummary={onSummary} onTargetRole={onTargetRole} onSummaryAI={async (mode) => { await save(); setSummaryAI(mode); }} />
+              </div>
+              {resume.sections.map((s, i) => (
+                <SectionForm key={s.id} section={s} index={i} count={resume.sections.length} onChange={onSectionChange} onMove={onSectionMove} onRemove={onSectionRemove} onImproveBullet={onImproveBullet} onFrame={onFrame} />
+              ))}
+              <div className="card p-3.5 flex flex-col sm:flex-row gap-2 sm:items-end">
+                <Field label="Add a section"><Select value={addType} onChange={(e) => setAddType(e.target.value)}>{SECTION_TYPE_KEYS.map((k) => <option key={k} value={k}>{SECTION_TYPES[k].label}</option>)}</Select></Field>
+                <button type="button" className="btn-secondary" onClick={addSection}><LuPlus /> Add section</button>
               </div>
             </div>
+          )}
+          {tab === 'Design' && <div className="card p-4"><ThemeSelector resume={resume} onChange={patch} /></div>}
+          {tab === 'Insights' && <div className="card p-4"><WritingInsights resume={resume} resumeId={resumeId} /></div>}
+        </div>
+
+        <div className={`${mobileView === 'preview' ? '' : 'hidden'} lg:block lg:sticky lg:top-20 min-w-0`}>
+          <div data-testid="resume-preview" className="rounded-xl bg-surface-2 border border-line p-3 sm:p-5 max-h-[calc(100vh-7rem)] overflow-y-auto custom-scrollbar">
+            <RenderResume resumeData={previewData} showPageBreaks printRef={printRef} />
           </div>
-            
-            <div ref={resumeRef} className='h-[75vh]'>
-            <RenderResume 
-            templateId={resumeData?.template?.theme || "01"}
-            resumeData={resumeData}
-            colorPaletes={resumeData?.template?.colorPaletes || []}
-            containerWidth={baseWidth}
-            />
-            </div>
-          </div>
+          <p className="text-[11px] text-subtle mt-2 text-center">Preview matches the exported PDF. Dashed lines show approximate page breaks. Tip: Ctrl/⌘+S saves immediately.</p>
+        </div>
       </div>
-     
-      <Modal
-        isOpen={openThemeSelector}
-        onClose={() => setOpenThemeSelector(false)}
-        title="Change Theme"
-        fullWidth={true}
-      >
-        <div className="w-[90vw] h-[80vh]">
-          <ThemeSelector
-            selectedTheme={resumeData?.template}
-            setSelectedTheme={(value) => {
-              setResumeData((prevState) => ({
-                ...prevState,
-                template: value || prevState.template,
-              }));
-            }}
-            resumeData={resumeData}
-            onClose={() => setOpenThemeSelector(false)}
-          />
+
+      <Modal isOpen={versionOpen} onClose={() => setVersionOpen(false)} title="Save a version" description="Snapshots are immutable — later edits won't change them. Link versions to applications to compare outcomes."
+        footer={<><button type="button" className="btn-secondary" onClick={() => setVersionOpen(false)}>Cancel</button><button type="button" className="btn-primary" disabled={!versionForm.name.trim()} onClick={saveVersion}>Save version</button></>}>
+        <div className="space-y-3">
+          <Field label="Version name" required><input className="input" autoFocus value={versionForm.name} onChange={(e) => setVersionForm({ ...versionForm, name: e.target.value })} placeholder="Amazon SDE Resume" /></Field>
+          <Field label="Note (optional)"><input className="input" value={versionForm.note} onChange={(e) => setVersionForm({ ...versionForm, note: e.target.value })} placeholder="Tailored for backend roles" /></Field>
         </div>
       </Modal>
-      
-      <Modal
-        isOpen={openPreviewModel}
-        onClose={() => setOpenPreviewModel(false)}
-        title={resumeData.title}
-        showActionBtn
-        actionBtnText="Download PDF"
-        actionBtnIcon={<LuDownload className="text-[16px]" />}
-        onActionClick={handleDownloadWithValidation}
-        fullWidth={true}
-      >
-        <div className="w-[70vw] h-[80vh] flex justify-center">
-          <div ref={resumeDownloadRef} className="w-full max-w-4xl">
-            <RenderResume
-              templateId={resumeData?.template?.theme || "01"}
-              resumeData={resumeData}
-              colorPaletes={resumeData?.template?.colorPaletes || []}
-            />
-          </div>
-        </div>
+
+      <Modal isOpen={Boolean(bulletCtx)} onClose={() => setBulletCtx(null)} title="Improve bullet with AI" description="Suggestions use only the facts you provide. Edit before inserting." size="lg">
+        {bulletCtx && (() => {
+          const replace = (text) => { updateEntry(bulletCtx.sectionId, bulletCtx.entryId, (e) => ({ ...e, bullets: e.bullets.map((b, i) => (i === bulletCtx.bulletIndex ? text : b)) })); setBulletCtx(null); };
+          return (
+            <>
+              <Tabs tabs={[{ label: 'Rewrite' }, { label: 'Generate from facts' }]} activeTab={bulletMode} setActiveTab={setBulletMode} className="mb-4" />
+              {bulletMode === 'Rewrite'
+                ? <RewriteAssistant initialText={bulletCtx.text || ''} context={{ section: bulletCtx.section || '', role: resume.targetRole || '', kind: 'bullet' }} insertLabel="Replace bullet" onInsert={replace} />
+                : <BulletGenerator initial={bulletCtx.initial} insertLabel="Replace bullet" onInsert={replace} />}
+            </>
+          );
+        })()}
       </Modal>
+
+      <Modal isOpen={pdfPreview} onClose={() => setPdfPreview(false)} title="PDF preview" description="This is the exact file Download PDF produces." size="xl">
+        {pdfPreview && <iframe title="PDF preview" src={API_PATHS.RESUME.PDF(resumeId, { inline: true })} className="w-full h-[75vh] rounded-lg border border-line bg-white" />}
+      </Modal>
+
+      <Modal isOpen={Boolean(summaryAI)} onClose={() => setSummaryAI(null)} title={summaryAI === 'rewrite' ? 'Rewrite summary' : 'Generate a professional summary'} description="Written only from what your saved resume says. Review and edit before using it." size="lg">
+        {summaryAI === 'generate' && <SummaryGenerator resumeId={resumeId} onInsert={(text) => { onSummary(text); setSummaryAI(null); }} />}
+        {summaryAI === 'rewrite' && <RewriteAssistant initialText={resume.summary || ''} context={{ section: 'Summary', role: resume.targetRole || '', kind: 'paragraph' }} insertLabel="Use this summary" onInsert={(text) => { onSummary(text); setSummaryAI(null); }} />}
+      </Modal>
+
+      <Modal isOpen={Boolean(frameCtx)} onClose={() => setFrameCtx(null)} title="Present this experience" size="lg">
+        {frameCtx && <ExperienceFraming initial={frameCtx.initial} onApply={(r) => { updateEntry(frameCtx.sectionId, frameCtx.entryId, (e) => ({ ...e, title: r.entryTitle, subtitle: r.entrySubtitle, bullets: r.bullets })); setFrameCtx(null); toast.success('Entry updated'); }} />}
+      </Modal>
+
+      <ConfirmDialog open={confirmDelete} danger title="Delete resume?" confirmText="Delete" onCancel={() => setConfirmDelete(false)} onConfirm={remove}
+        message={<>“{resume.title}” and all its saved versions and reports will be permanently deleted. Applications linked to it are kept but unlinked.</>} />
     </DashboardLayout>
   );
 };

@@ -5,16 +5,14 @@
   "type": "module",
   "scripts": {
     "start": "vite",
-    "build": "vite build",
+    "build": "vite build && npm run build:ssr",
     "lint": "eslint .",
-    "preview": "vite preview"
+    "preview": "vite preview",
+    "build:ssr": "vite build --ssr src/print/serverEntry.jsx --outDir dist-ssr"
   },
   "dependencies": {
     "@tailwindcss/vite": "^4.1.11",
     "axios": "^1.10.0",
-    "html2canvas": "^1.4.1",
-    "lucide-react": "^0.525.0",
-    "moment": "^2.30.1",
     "react": "^19.1.0",
     "react-dom": "^19.1.0",
     "react-hot-toast": "^2.5.2",
